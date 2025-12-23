@@ -90,7 +90,6 @@ const PREF_KEYS = [
 ];
 
 export async function registerPrefsScripts(_window: Window) {
-  // @ts-expect-error - simplified prefs structure
   addon.data.prefs = { window: _window };
   bindPrefEvents();
   updateSyncStatus();
