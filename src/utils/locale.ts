@@ -1,45 +1,17 @@
 import { config } from "../../package.json";
 import { FluentMessageId } from "../../typings/i10n";
 
-export { initLocale, getString, getLocaleID };
+export { initLocale, getString };
 
-/**
- * Initialize locale data
- */
 function initLocale() {
   const l10n = new (
     typeof Localization === "undefined"
       ? ztoolkit.getGlobal("Localization")
       : Localization
-  )([`${config.addonRef}-addon.ftl`], true);
-  addon.data.locale = {
-    current: l10n,
-  };
+  )([`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`], true);
+  addon.data.locale = { current: l10n };
 }
 
-/**
- * Get locale string, see https://firefox-source-docs.mozilla.org/l10n/fluent/tutorial.html#fluent-translation-list-ftl
- * @param localString ftl key
- * @param options.branch branch name
- * @param options.args args
- * @example
- * ```ftl
- * # addon.ftl
- * addon-static-example = This is default branch!
- *     .branch-example = This is a branch under addon-static-example!
- * addon-dynamic-example =
-    { $count ->
-        [one] I have { $count } apple
-       *[other] I have { $count } apples
-    }
- * ```
- * ```js
- * getString("addon-static-example"); // This is default branch!
- * getString("addon-static-example", { branch: "branch-example" }); // This is a branch under addon-static-example!
- * getString("addon-dynamic-example", { args: { count: 1 } }); // I have 1 apple
- * getString("addon-dynamic-example", { args: { count: 2 } }); // I have 2 apples
- * ```
- */
 function getString(localString: FluentMessageId): string;
 function getString(localString: FluentMessageId, branch: string): string;
 function getString(
@@ -62,10 +34,7 @@ function getString(...inputs: any[]) {
 
 interface Pattern {
   value: string | null;
-  attributes: Array<{
-    name: string;
-    value: string;
-  }> | null;
+  attributes: Array<{ name: string; value: string }> | null;
 }
 
 function _getString(
@@ -78,19 +47,9 @@ function _getString(
     { id: localStringWithPrefix, args },
   ])[0] as Pattern;
 
-  if (!pattern) {
-    return localStringWithPrefix;
-  }
+  if (!pattern) return localStringWithPrefix;
   if (branch && pattern.attributes) {
-    return (
-      pattern.attributes.find((attr) => attr.name === branch)?.value ||
-      localStringWithPrefix
-    );
-  } else {
-    return pattern.value || localStringWithPrefix;
+    return pattern.attributes.find((attr) => attr.name === branch)?.value || localStringWithPrefix;
   }
-}
-
-function getLocaleID(id: FluentMessageId) {
-  return `${config.addonRef}-${id}`;
+  return pattern.value || localStringWithPrefix;
 }
