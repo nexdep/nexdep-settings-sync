@@ -100,12 +100,22 @@ export async function registerPrefsScripts(_window: Window) {
 function bindPrefEvents() {
   const doc = addon.data.prefs?.window.document;
   if (!doc) return;
-  doc.getElementById("prefsync-btn-sync")?.addEventListener("command", onSyncToCloud);
-  doc.getElementById("prefsync-btn-apply")?.addEventListener("command", onApplyFromCloud);
+  doc
+    .getElementById("prefsync-btn-sync")
+    ?.addEventListener("command", onSyncToCloud);
+  doc
+    .getElementById("prefsync-btn-apply")
+    ?.addEventListener("command", onApplyFromCloud);
 }
 
-function setButtonLoading(btnId: string, loading: boolean, loadingText?: string) {
-  const btn = addon.data.prefs?.window.document?.getElementById(btnId) as HTMLButtonElement | null;
+function setButtonLoading(
+  btnId: string,
+  loading: boolean,
+  loadingText?: string,
+) {
+  const btn = addon.data.prefs?.window.document?.getElementById(
+    btnId,
+  ) as HTMLButtonElement | null;
   if (!btn) return;
   btn.disabled = loading;
   if (loading && loadingText) {
@@ -118,7 +128,9 @@ function setButtonLoading(btnId: string, loading: boolean, loadingText?: string)
 }
 
 function showToast(message: string, type: "success" | "fail" = "success") {
-  new ztoolkit.ProgressWindow(getString("pref-toast-title"), { closeOnClick: true })
+  new ztoolkit.ProgressWindow(getString("pref-toast-title"), {
+    closeOnClick: true,
+  })
     .createLine({ text: message, type, progress: 100 })
     .show();
 }
@@ -130,7 +142,9 @@ async function isSyncReady(): Promise<boolean> {
 }
 
 async function updateSyncStatus() {
-  const statusEl = addon.data.prefs?.window.document?.getElementById("prefsync-status") as HTMLElement | null;
+  const statusEl = addon.data.prefs?.window.document?.getElementById(
+    "prefsync-status",
+  ) as HTMLElement | null;
   if (!statusEl) return;
   if (await isSyncReady()) {
     statusEl.textContent = getString("pref-status-ready");
@@ -142,13 +156,17 @@ async function updateSyncStatus() {
 }
 
 async function updateLastSyncTime() {
-  const el = addon.data.prefs?.window.document?.getElementById("prefsync-last-sync") as HTMLElement | null;
+  const el = addon.data.prefs?.window.document?.getElementById(
+    "prefsync-last-sync",
+  ) as HTMLElement | null;
   if (!el) return;
 
   try {
     const libraryID = Zotero.Libraries.userLibraryID;
     const collections = Zotero.Collections.getByLibrary(libraryID);
-    const collection = collections.find((c: Zotero.Collection) => c.name === COLLECTION_NAME);
+    const collection = collections.find(
+      (c: Zotero.Collection) => c.name === COLLECTION_NAME,
+    );
     if (!collection) {
       el.textContent = getString("pref-last-synced-never");
       return;
@@ -167,7 +185,9 @@ async function updateLastSyncTime() {
     const data = JSON.parse(content as string);
     if (data.timestamp) {
       const date = new Date(data.timestamp);
-      el.textContent = getString("pref-last-synced", { args: { time: date.toLocaleString() } });
+      el.textContent = getString("pref-last-synced", {
+        args: { time: date.toLocaleString() },
+      });
     } else {
       el.textContent = getString("pref-last-synced-unknown");
     }
@@ -179,7 +199,9 @@ async function updateLastSyncTime() {
 async function getOrCreateCollection(): Promise<Zotero.Collection> {
   const libraryID = Zotero.Libraries.userLibraryID;
   const collections = Zotero.Collections.getByLibrary(libraryID);
-  let collection = collections.find((c: Zotero.Collection) => c.name === COLLECTION_NAME);
+  let collection = collections.find(
+    (c: Zotero.Collection) => c.name === COLLECTION_NAME,
+  );
   if (!collection) {
     collection = new Zotero.Collection({ libraryID, name: COLLECTION_NAME });
     await collection.saveTx();
@@ -187,7 +209,9 @@ async function getOrCreateCollection(): Promise<Zotero.Collection> {
   return collection;
 }
 
-async function findPreferencesAttachment(collection: Zotero.Collection): Promise<Zotero.Item | null> {
+async function findPreferencesAttachment(
+  collection: Zotero.Collection,
+): Promise<Zotero.Item | null> {
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
@@ -210,10 +234,12 @@ async function getCustomStyles(): Promise<string[]> {
     .filter((f: string) => f.endsWith(".csl") && !DEFAULT_STYLES.includes(f));
 }
 
-async function syncStylesToCloud(collection: Zotero.Collection): Promise<number> {
+async function syncStylesToCloud(
+  collection: Zotero.Collection,
+): Promise<number> {
   const customStyles = await getCustomStyles();
   const stylesDir = getStylesDir();
-  
+
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
@@ -229,14 +255,16 @@ async function syncStylesToCloud(collection: Zotero.Collection): Promise<number>
       collections: [collection.id],
     });
   }
-  
+
   return customStyles.length;
 }
 
-async function applyStylesFromCloud(collection: Zotero.Collection): Promise<number> {
+async function applyStylesFromCloud(
+  collection: Zotero.Collection,
+): Promise<number> {
   const stylesDir = getStylesDir();
   let count = 0;
-  
+
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
@@ -249,7 +277,7 @@ async function applyStylesFromCloud(collection: Zotero.Collection): Promise<numb
       }
     }
   }
-  
+
   return count;
 }
 
@@ -277,17 +305,25 @@ function applyPreferences(prefs: Record<string, any>) {
   }
 }
 
-async function getSiteSettings(): Promise<Array<{ key: string; value: string }>> {
-  const rows = await Zotero.DB.queryAsync("SELECT key, value FROM settings WHERE setting = 'quickCopySite'");
+async function getSiteSettings(): Promise<
+  Array<{ key: string; value: string }>
+> {
+  const rows = await Zotero.DB.queryAsync(
+    "SELECT key, value FROM settings WHERE setting = 'quickCopySite'",
+  );
   return (rows || []).map((r: any) => ({ key: r.key, value: r.value }));
 }
 
-async function applySiteSettings(settings: Array<{ key: string; value: string }>) {
-  await Zotero.DB.queryAsync("DELETE FROM settings WHERE setting = 'quickCopySite'");
+async function applySiteSettings(
+  settings: Array<{ key: string; value: string }>,
+) {
+  await Zotero.DB.queryAsync(
+    "DELETE FROM settings WHERE setting = 'quickCopySite'",
+  );
   for (const s of settings) {
     await Zotero.DB.queryAsync(
       "INSERT INTO settings (setting, key, value) VALUES (?, ?, ?)",
-      ["quickCopySite", s.key, s.value]
+      ["quickCopySite", s.key, s.value],
     );
   }
 }
@@ -313,7 +349,10 @@ async function onSyncToCloud() {
     const jsonContent = JSON.stringify(data, null, 2);
 
     let attachment = await findPreferencesAttachment(collection);
-    const tempPath = PathUtils.join(Zotero.getTempDirectory().path, ATTACHMENT_NAME);
+    const tempPath = PathUtils.join(
+      Zotero.getTempDirectory().path,
+      ATTACHMENT_NAME,
+    );
     await Zotero.File.putContentsAsync(tempPath, jsonContent);
 
     if (attachment) {
@@ -334,9 +373,21 @@ async function onSyncToCloud() {
 
     await Zotero.Sync.Runner.sync();
     updateLastSyncTime();
-    showToast(getString("pref-sync-success", { args: { prefs: Object.keys(data.preferences).length, styles: styleCount, sites: siteSettings.length } }), "success");
+    showToast(
+      getString("pref-sync-success", {
+        args: {
+          prefs: Object.keys(data.preferences).length,
+          styles: styleCount,
+          sites: siteSettings.length,
+        },
+      }),
+      "success",
+    );
   } catch (e) {
-    showToast(getString("pref-error-sync", { args: { error: String(e) } }), "fail");
+    showToast(
+      getString("pref-error-sync", { args: { error: String(e) } }),
+      "fail",
+    );
   } finally {
     setButtonLoading("prefsync-btn-sync", false);
     setButtonLoading("prefsync-btn-apply", false);
@@ -357,7 +408,9 @@ async function onApplyFromCloud() {
 
     const libraryID = Zotero.Libraries.userLibraryID;
     const collections = Zotero.Collections.getByLibrary(libraryID);
-    const collection = collections.find((c: Zotero.Collection) => c.name === COLLECTION_NAME);
+    const collection = collections.find(
+      (c: Zotero.Collection) => c.name === COLLECTION_NAME,
+    );
 
     if (!collection) {
       showToast(getString("pref-error-no-data"), "fail");
@@ -386,18 +439,30 @@ async function onApplyFromCloud() {
 
     applyPreferences(data.preferences);
     if (data.siteSettings) await applySiteSettings(data.siteSettings);
-    
+
     const styleCount = await applyStylesFromCloud(collection);
     const siteCount = data.siteSettings?.length || 0;
-    
-    showToast(getString("pref-apply-success", { args: { prefs: Object.keys(data.preferences).length, styles: styleCount, sites: siteCount } }), "success");
-    
+
+    showToast(
+      getString("pref-apply-success", {
+        args: {
+          prefs: Object.keys(data.preferences).length,
+          styles: styleCount,
+          sites: siteCount,
+        },
+      }),
+      "success",
+    );
+
     const win = addon.data.prefs?.window;
     if (win?.confirm(getString("pref-confirm-restart"))) {
       Zotero.Utilities.Internal.quit(true);
     }
   } catch (e) {
-    showToast(getString("pref-error-apply", { args: { error: String(e) } }), "fail");
+    showToast(
+      getString("pref-error-apply", { args: { error: String(e) } }),
+      "fail",
+    );
   } finally {
     setButtonLoading("prefsync-btn-apply", false);
     setButtonLoading("prefsync-btn-sync", false);

@@ -8,7 +8,10 @@ function initLocale() {
     typeof Localization === "undefined"
       ? ztoolkit.getGlobal("Localization")
       : Localization
-  )([`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`], true);
+  )(
+    [`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`],
+    true,
+  );
   addon.data.locale = { current: l10n };
 }
 
@@ -49,7 +52,10 @@ function _getString(
 
   if (!pattern) return localStringWithPrefix;
   if (branch && pattern.attributes) {
-    return pattern.attributes.find((attr) => attr.name === branch)?.value || localStringWithPrefix;
+    return (
+      pattern.attributes.find((attr) => attr.name === branch)?.value ||
+      localStringWithPrefix
+    );
   }
   return pattern.value || localStringWithPrefix;
 }
