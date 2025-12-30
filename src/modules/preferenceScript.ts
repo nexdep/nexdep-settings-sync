@@ -95,6 +95,7 @@ export async function registerPrefsScripts(_window: Window) {
   updateSyncStatus();
   updateLastSyncTime();
   setInterval(updateSyncStatus, 1000);
+  setInterval(updateLastSyncTime, 1000);
 }
 
 function bindPrefEvents() {
