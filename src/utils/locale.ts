@@ -5,7 +5,9 @@ export { initLocale, getString };
 
 function initLocale() {
   addon.data.locale = {
-    current: new (typeof Localization === "undefined" ? ztoolkit.getGlobal("Localization") : Localization)(
+    current: new (typeof Localization === "undefined"
+      ? ztoolkit.getGlobal("Localization")
+      : Localization)(
       [`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`],
       true,
     ),

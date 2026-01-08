@@ -6,6 +6,9 @@ export function createZToolkit() {
   zt.basicOptions.log.prefix = `[${config.addonName}]`;
   zt.basicOptions.log.disableConsole = __env__ === "production";
   zt.basicOptions.api.pluginID = config.addonID;
-  zt.ProgressWindow.setIconURI("default", `chrome://${config.addonRef}/content/icons/favicon.png`);
+  zt.ProgressWindow.setIconURI(
+    "default",
+    `chrome://${config.addonRef}/content/icons/favicon.png`,
+  );
   return zt;
 }

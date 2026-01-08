@@ -92,7 +92,10 @@ const PREF_KEYS = [
 export async function registerPrefsScripts(_window: Window) {
   addon.data.prefs = { window: _window };
   bindPrefEvents();
-  const tick = () => { updateSyncStatus(); updateLastSyncTime(); };
+  const tick = () => {
+    updateSyncStatus();
+    updateLastSyncTime();
+  };
   tick();
   setInterval(tick, 1000);
 }
@@ -163,12 +166,20 @@ async function updateLastSyncTime() {
 
   try {
     const collection = getCollection();
-    const attachment = collection && await findPreferencesAttachment(collection);
-    const filePath = attachment && await attachment.getFilePathAsync();
-    if (!filePath) { el.textContent = getString("pref-last-synced-never"); return; }
-    const data = JSON.parse(await Zotero.File.getContentsAsync(filePath) as string);
+    const attachment =
+      collection && (await findPreferencesAttachment(collection));
+    const filePath = attachment && (await attachment.getFilePathAsync());
+    if (!filePath) {
+      el.textContent = getString("pref-last-synced-never");
+      return;
+    }
+    const data = JSON.parse(
+      (await Zotero.File.getContentsAsync(filePath)) as string,
+    );
     el.textContent = data.timestamp
-      ? getString("pref-last-synced", { args: { time: new Date(data.timestamp).toLocaleString() } })
+      ? getString("pref-last-synced", {
+          args: { time: new Date(data.timestamp).toLocaleString() },
+        })
       : getString("pref-last-synced-unknown");
   } catch {
     el.textContent = getString("pref-last-synced-never");
@@ -176,14 +187,18 @@ async function updateLastSyncTime() {
 }
 
 function getCollection(): Zotero.Collection | undefined {
-  return Zotero.Collections.getByLibrary(Zotero.Libraries.userLibraryID)
-    .find((c: Zotero.Collection) => c.name === COLLECTION_NAME);
+  return Zotero.Collections.getByLibrary(Zotero.Libraries.userLibraryID).find(
+    (c: Zotero.Collection) => c.name === COLLECTION_NAME,
+  );
 }
 
 async function getOrCreateCollection(): Promise<Zotero.Collection> {
   let collection = getCollection();
   if (!collection) {
-    collection = new Zotero.Collection({ libraryID: Zotero.Libraries.userLibraryID, name: COLLECTION_NAME });
+    collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: COLLECTION_NAME,
+    });
     await collection.saveTx();
   }
   return collection;
@@ -386,7 +401,10 @@ async function onApplyFromCloud() {
   try {
     await Zotero.Sync.Runner.sync();
     const collection = getCollection();
-    if (!collection) { showToast(getString("pref-error-no-data"), "fail"); return; }
+    if (!collection) {
+      showToast(getString("pref-error-no-data"), "fail");
+      return;
+    }
 
     const attachment = await findPreferencesAttachment(collection);
     if (!attachment) {
