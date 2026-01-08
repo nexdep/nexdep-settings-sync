@@ -4,58 +4,21 @@ import { FluentMessageId } from "../../typings/i10n";
 export { initLocale, getString };
 
 function initLocale() {
-  const l10n = new (
-    typeof Localization === "undefined"
-      ? ztoolkit.getGlobal("Localization")
-      : Localization
-  )(
-    [`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`],
-    true,
-  );
-  addon.data.locale = { current: l10n };
+  addon.data.locale = {
+    current: new (typeof Localization === "undefined" ? ztoolkit.getGlobal("Localization") : Localization)(
+      [`${config.addonRef}-addon.ftl`, `${config.addonRef}-preferences.ftl`],
+      true,
+    ),
+  };
 }
 
-function getString(localString: FluentMessageId): string;
-function getString(localString: FluentMessageId, branch: string): string;
 function getString(
-  localeString: FluentMessageId,
-  options: { branch?: string | undefined; args?: Record<string, unknown> },
-): string;
-function getString(...inputs: any[]) {
-  if (inputs.length === 1) {
-    return _getString(inputs[0]);
-  } else if (inputs.length === 2) {
-    if (typeof inputs[1] === "string") {
-      return _getString(inputs[0], { branch: inputs[1] });
-    } else {
-      return _getString(inputs[0], inputs[1]);
-    }
-  } else {
-    throw new Error("Invalid arguments");
-  }
-}
-
-interface Pattern {
-  value: string | null;
-  attributes: Array<{ name: string; value: string }> | null;
-}
-
-function _getString(
-  localeString: FluentMessageId,
-  options: { branch?: string | undefined; args?: Record<string, unknown> } = {},
+  id: FluentMessageId,
+  options?: { args?: Record<string, unknown> },
 ): string {
-  const localStringWithPrefix = `${config.addonRef}-${localeString}`;
-  const { branch, args } = options;
+  const fullId = `${config.addonRef}-${id}`;
   const pattern = addon.data.locale?.current.formatMessagesSync([
-    { id: localStringWithPrefix, args },
-  ])[0] as Pattern;
-
-  if (!pattern) return localStringWithPrefix;
-  if (branch && pattern.attributes) {
-    return (
-      pattern.attributes.find((attr) => attr.name === branch)?.value ||
-      localStringWithPrefix
-    );
-  }
-  return pattern.value || localStringWithPrefix;
+    { id: fullId, args: options?.args },
+  ])[0] as { value: string | null } | undefined;
+  return pattern?.value || fullId;
 }

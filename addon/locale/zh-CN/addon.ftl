@@ -1,1 +1,1 @@
-prefs-title = 偏好设置同步
+prefs-title = 设置同步

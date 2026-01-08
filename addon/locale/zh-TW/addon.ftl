@@ -1,2 +1,2 @@
-prefs-title = 偏好設定同步
+prefs-title = 設定同步
 

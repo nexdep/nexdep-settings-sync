@@ -1,18 +1,18 @@
-# Zotero Preference Sync
+# Zotero Setting Sync
 
 [![Zotero 7](https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 [![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square)](https://www.gnu.org/licenses/agpl-3.0)
 
-Seamlessly synchronize your Zotero preferences, custom citation styles, and site-specific settings across multiple devices using Zotero's built-in sync infrastructure.
+Seamlessly synchronize your Zotero settings, custom citation styles, and site-specific settings across multiple devices using Zotero's built-in sync infrastructure.
 
 ## Why This Plugin?
 
-Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Preference Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click—no external accounts or services required, just your existing Zotero account.
+Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Setting Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click—no external accounts or services required, just your existing Zotero account.
 
 ## Features
 
-- **Preferences Sync** — Syncs 63 Zotero preferences including appearance, file handling, reader settings, keyboard shortcuts, and more
+- **Settings Sync** — Syncs 63 Zotero settings including appearance, file handling, reader settings, keyboard shortcuts, and more
 - **Citation Styles Sync** — Syncs your custom `.csl` citation style files (default Zotero styles are excluded)
 - **Site-Specific Settings Sync** — Syncs Quick Copy settings configured for specific websites
 - **Native Integration** — Uses Zotero's built-in sync, no external services needed
@@ -21,13 +21,13 @@ Switching between computers shouldn't mean reconfiguring Zotero every time. **Zo
 
 ## What Gets Synced
 
-### Preferences (63 settings)
+### Settings (63 items)
 
 | Category               | Examples                                                    |
 | ---------------------- | ----------------------------------------------------------- |
 | **Appearance**         | UI language, theme, item pane header style                  |
 | **File Handling**      | Auto-rename rules, attachment templates, PDF/EPUB handlers  |
-| **Reader**             | Font preferences, annotation tools, tab behavior            |
+| **Reader**             | Font settings, annotation tools, tab behavior               |
 | **Sync Configuration** | Storage settings, group sync options                        |
 | **Quick Copy**         | Default export format, citation locale, drag limits         |
 | **Keyboard Shortcuts** | Custom shortcuts for common actions                         |
@@ -55,8 +55,8 @@ The following device-specific settings are intentionally excluded:
 ┌─────────────────────────────────────────────────────────────┐
 │                    Your Zotero Library                       │
 │  ┌─────────────────────────────────────────────────────┐    │
-│  │  [PreferenceSync] DO NOT DELETE                      │    │
-│  │  ├── preferences.json (~3 KB)                        │    │
+│  │  [SettingSync] DO NOT DELETE                         │    │
+│  │  ├── settings.json (~3 KB)                           │    │
 │  │  ├── custom-style-1.csl                              │    │
 │  │  ├── custom-style-2.csl                              │    │
 │  │  └── ...                                             │    │
@@ -78,7 +78,7 @@ The following device-specific settings are intentionally excluded:
 
 The plugin creates a dedicated collection in your library containing:
 
-- `preferences.json` — All preference values and site-specific settings
+- `settings.json` — All setting values and site-specific settings
 - Individual `.csl` files — Your custom citation styles
 
 Data syncs through Zotero's standard sync mechanism.
@@ -97,7 +97,7 @@ Data syncs through Zotero's standard sync mechanism.
 
 1. Ensure Zotero sync is configured (**Edit → Settings → Sync**)
 2. Enable **"Sync automatically"**
-3. Go to **Edit → Settings → Preference Sync**
+3. Go to **Edit → Settings → Setting Sync**
 
 ### Sync to Cloud (Save Settings)
 
@@ -108,7 +108,7 @@ Data syncs through Zotero's standard sync mechanism.
 ### Apply from Cloud (Restore Settings)
 
 1. On a new device, install the plugin
-2. Go to **Edit → Settings → Preference Sync**
+2. Go to **Edit → Settings → Setting Sync**
 3. Click **"Apply from Cloud"**
 4. Restart Zotero when prompted
 
@@ -121,7 +121,7 @@ Data syncs through Zotero's standard sync mechanism.
 ## Important Notes
 
 > **Warning**  
-> Do not delete the `[PreferenceSync] DO NOT DELETE` collection in your library—it contains your synced data.
+> Do not delete the `[SettingSync] DO NOT DELETE` collection in your library—it contains your synced data.
 
 - Some settings require restarting Zotero to take effect
 - The plugin will prompt you to restart after applying settings
@@ -135,8 +135,8 @@ This plugin is built using the [Zotero Plugin Template](https://github.com/windi
 
 ```bash
 # Clone the repository
-git clone https://github.com/gaviiiinnnn/zotero-preference-sync.git
-cd zotero-preference-sync
+git clone https://github.com/gaviiiinnnn/zotero-setting-sync.git
+cd zotero-setting-sync
 
 # Install dependencies
 npm install
@@ -156,7 +156,7 @@ src/
 ├── addon.ts              # Addon class definition
 ├── hooks.ts              # Lifecycle hooks
 ├── modules/
-│   ├── registration.ts   # Preference pane registration
+│   ├── registration.ts   # Setting pane registration
 │   └── preferenceScript.ts # Core sync logic
 └── utils/
     ├── locale.ts         # Localization utilities
@@ -164,7 +164,7 @@ src/
 
 addon/
 ├── content/
-│   ├── preferences.xhtml # Preference pane UI
+│   ├── preferences.xhtml # Setting pane UI
 │   └── icons/            # Plugin icons
 ├── locale/               # Translations (en-US, zh-CN, zh-TW)
 ├── manifest.json         # Plugin manifest

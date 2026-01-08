@@ -1,24 +1,24 @@
 {
-  "name": "zotero-preference-sync",
+  "name": "zotero-setting-sync",
   "type": "module",
   "version": "1.0.0",
-  "description": "Sync Zotero preferences across devices",
+  "description": "Sync Zotero settings across devices",
   "config": {
-    "addonName": "Zotero Preference Sync",
-    "addonID": "zotero-preference-sync@gaviiiinnnn.github.io",
-    "addonRef": "prefsync",
-    "addonInstance": "PreferenceSync",
-    "prefsPrefix": "extensions.zotero.prefsync"
+    "addonName": "Zotero Setting Sync",
+    "addonID": "zotero-setting-sync@gaviiiinnnn.github.io",
+    "addonRef": "settingsync",
+    "addonInstance": "SettingSync",
+    "prefsPrefix": "extensions.zotero.settingsync"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gaviiiinnnn/zotero-preference-sync.git"
+    "url": "git+https://github.com/gaviiiinnnn/zotero-setting-sync.git"
   },
   "author": "gaviiiinnnn",
   "bugs": {
-    "url": "https://github.com/gaviiiinnnn/zotero-preference-sync/issues"
+    "url": "https://github.com/gaviiiinnnn/zotero-setting-sync/issues"
   },
-  "homepage": "https://github.com/gaviiiinnnn/zotero-preference-sync#readme",
+  "homepage": "https://github.com/gaviiiinnnn/zotero-setting-sync#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "zotero-plugin serve",

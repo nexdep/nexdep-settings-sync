@@ -1,5 +1,4 @@
-import { registerPrefs } from "./modules/registration";
-import { initLocale } from "./utils/locale";
+import { initLocale, getString } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -11,7 +10,12 @@ async function onStartup() {
   ]);
 
   initLocale();
-  registerPrefs();
+  Zotero.PreferencePanes.register({
+    pluginID: addon.data.config.addonID,
+    src: rootURI + "content/preferences.xhtml",
+    label: getString("prefs-title"),
+    image: `chrome://${addon.data.config.addonRef}/content/icons/sync_icon.svg`,
+  });
 
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
