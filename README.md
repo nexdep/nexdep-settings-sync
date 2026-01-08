@@ -53,13 +53,13 @@ The following device-specific settings are intentionally excluded:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Your Zotero Library                       │
+│                    Your Zotero Library                      │
 │  ┌─────────────────────────────────────────────────────┐    │
-│  │  [SettingSync] DO NOT DELETE                         │    │
-│  │  ├── settings.json (~3 KB)                           │    │
-│  │  ├── custom-style-1.csl                              │    │
-│  │  ├── custom-style-2.csl                              │    │
-│  │  └── ...                                             │    │
+│  │  [SettingSync] DO NOT DELETE                        │    │
+│  │  ├── settings.json (~3 KB)                          │    │
+│  │  ├── custom-style-1.csl                             │    │
+│  │  ├── custom-style-2.csl                             │    │
+│  │  └── ...                                            │    │
 │  └─────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────┘
                               │
@@ -72,7 +72,7 @@ The following device-specific settings are intentionally excluded:
                               │ Zotero Sync
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                   Another Device                             │
+│                   Another Device                            │
 └─────────────────────────────────────────────────────────────┘
 ```
 
