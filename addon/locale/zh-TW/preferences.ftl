@@ -1,5 +1,5 @@
 pref-description = 使用 Zotero 內建同步功能，在多台裝置間同步您的設定、自訂引用樣式和網站特定設定。
-pref-note = 注意：裝置特定的路徑（資料目錄所在位置、連結的附加檔來源目錄）不會被同步。首次同步時將在您的文獻庫中建立「[SettingSync] DO NOT DELETE」文獻集。
+pref-note = 注意：裝置特定的路徑（資料目錄所在位置、連結的附加檔來源目錄）不會被同步。首次同步時將在您的文獻庫中建立「[SettingsSync] DO NOT DELETE」文獻集。
 pref-btn-sync = 
     .label = 同步到雲端
 pref-btn-apply = 

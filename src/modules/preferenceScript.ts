@@ -1,6 +1,6 @@
 import { getString } from "../utils/locale";
 
-const COLLECTION_NAME = "[SettingSync] DO NOT DELETE";
+const COLLECTION_NAME = "[SettingsSync] DO NOT DELETE";
 const ATTACHMENT_NAME = "settings.json";
 
 // Default Zotero styles - excluded from sync

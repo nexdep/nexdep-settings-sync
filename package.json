@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Sync Zotero settings across devices",
   "config": {
-    "addonName": "Zotero Setting Sync",
+    "addonName": "Zotero Settings Sync",
     "addonID": "zotero-setting-sync@gaviiiinnnn.github.io",
     "addonRef": "settingsync",
     "addonInstance": "SettingSync",

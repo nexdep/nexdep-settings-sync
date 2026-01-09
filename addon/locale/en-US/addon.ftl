@@ -1,1 +1,1 @@
-prefs-title = Setting Sync
+prefs-title = Settings Sync

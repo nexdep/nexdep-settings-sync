@@ -1,5 +1,5 @@
 pref-description = Synchronize your Zotero settings, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
-pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) are excluded. A "[SettingSync] DO NOT DELETE" collection will be created in your library upon first sync.
+pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
 pref-btn-sync = 
     .label = Sync to Cloud
 pref-btn-apply = 
@@ -23,4 +23,4 @@ pref-alert-not-ready = Please log in to Zotero and enable "Sync automatically" i
 pref-confirm-restart = Some settings require restarting Zotero.
 
     Restart now?
-pref-toast-title = Setting Sync
+pref-toast-title = Settings Sync

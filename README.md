@@ -1,4 +1,4 @@
-# Zotero Setting Sync
+# Zotero Settings Sync
 
 [![Zotero 7](https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 [![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
@@ -8,7 +8,7 @@ Seamlessly synchronize your Zotero settings, custom citation styles, and site-sp
 
 ## Why This Plugin?
 
-Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Setting Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click—no external accounts or services required, just your existing Zotero account.
+Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Settings Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click—no external accounts or services required, just your existing Zotero account.
 
 ## Features
 
@@ -55,7 +55,7 @@ The following device-specific settings are intentionally excluded:
 ┌─────────────────────────────────────────────────────────────┐
 │                    Your Zotero Library                      │
 │  ┌─────────────────────────────────────────────────────┐    │
-│  │  [SettingSync] DO NOT DELETE                        │    │
+│  │  [SettingsSync] DO NOT DELETE                       │    │
 │  │  ├── settings.json (~3 KB)                          │    │
 │  │  ├── custom-style-1.csl                             │    │
 │  │  ├── custom-style-2.csl                             │    │
@@ -97,7 +97,7 @@ Data syncs through Zotero's standard sync mechanism.
 
 1. Ensure Zotero sync is configured (**Edit → Settings → Sync**)
 2. Enable **"Sync automatically"**
-3. Go to **Edit → Settings → Setting Sync**
+3. Go to **Edit → Settings → Settings Sync**
 
 ### Sync to Cloud (Save Settings)
 
@@ -108,7 +108,7 @@ Data syncs through Zotero's standard sync mechanism.
 ### Apply from Cloud (Restore Settings)
 
 1. On a new device, install the plugin
-2. Go to **Edit → Settings → Setting Sync**
+2. Go to **Edit → Settings → Settings Sync**
 3. Click **"Apply from Cloud"**
 4. Restart Zotero when prompted
 
@@ -121,7 +121,7 @@ Data syncs through Zotero's standard sync mechanism.
 ## Important Notes
 
 > **Warning**  
-> Do not delete the `[SettingSync] DO NOT DELETE` collection in your library—it contains your synced data.
+> Do not delete the `[SettingsSync] DO NOT DELETE` collection in your library—it contains your synced data.
 
 - Some settings require restarting Zotero to take effect
 - The plugin will prompt you to restart after applying settings
