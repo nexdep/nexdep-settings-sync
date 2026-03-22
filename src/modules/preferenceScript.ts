@@ -85,7 +85,10 @@ function showToast(message: string, type: "success" | "fail" = "success") {
 }
 
 async function isSyncReady(): Promise<boolean> {
-  const autoSync = Zotero.Prefs.get("extensions.zotero.sync.autoSync", true) as boolean;
+  const autoSync = Zotero.Prefs.get(
+    "extensions.zotero.sync.autoSync",
+    true,
+  ) as boolean;
   const apiKey = await Zotero.Sync.Data.Local.getAPIKey();
   return autoSync && !!apiKey;
 }
@@ -124,8 +127,8 @@ async function updateLastSyncTime() {
     );
     el.textContent = data.timestamp
       ? getString("pref-last-synced", {
-        args: { time: new Date(data.timestamp).toLocaleString() },
-      })
+          args: { time: new Date(data.timestamp).toLocaleString() },
+        })
       : getString("pref-last-synced-unknown");
   } catch {
     el.textContent = getString("pref-last-synced-never");
@@ -203,16 +206,22 @@ async function applyStylesFromCloud(collection: Zotero.Collection) {
     if (item.isAttachment() && item.attachmentFilename?.endsWith(".csl")) {
       const sourcePath = await item.getFilePathAsync();
       if (sourcePath) {
-        await IOUtils.copy(sourcePath, PathUtils.join(stylesDir, item.attachmentFilename));
+        await IOUtils.copy(
+          sourcePath,
+          PathUtils.join(stylesDir, item.attachmentFilename),
+        );
       }
     }
   }
 }
 
 function getAddonManager() {
-  return (ChromeUtils.importESModule
-    ? ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs")
-    : ChromeUtils.import("resource://gre/modules/AddonManager.jsm")
+  return (
+    ChromeUtils.importESModule
+      ? ChromeUtils.importESModule(
+          "resource://gre/modules/AddonManager.sys.mjs",
+        )
+      : ChromeUtils.import("resource://gre/modules/AddonManager.jsm")
   ).AddonManager;
 }
 
@@ -222,7 +231,8 @@ async function getInstalledPluginPaths(): Promise<string[]> {
   if (!(await IOUtils.exists(extDir))) return [];
   const selfId = addon.data.config.addonID;
   return (await IOUtils.getChildren(extDir)).filter(
-    (f: string) => f.endsWith(".xpi") && !PathUtils.filename(f).startsWith(selfId),
+    (f: string) =>
+      f.endsWith(".xpi") && !PathUtils.filename(f).startsWith(selfId),
   );
 }
 
@@ -254,8 +264,9 @@ async function applyPluginsFromCloud(collection: Zotero.Collection) {
       const sourcePath = await item.getFilePathAsync();
       if (sourcePath) {
         // @ts-expect-error - nsIFile constructor
-        const file = Components.classes["@mozilla.org/file/local;1"]
-          .createInstance(Components.interfaces.nsIFile);
+        const file = Components.classes[
+          "@mozilla.org/file/local;1"
+        ].createInstance(Components.interfaces.nsIFile);
         file.initWithPath(sourcePath);
         const install = await AM.getInstallForFile(file);
         if (install) await install.install();
@@ -280,8 +291,7 @@ function getAllPreferences(): Record<string, any> {
     .getChildList("extensions.")
     .filter(
       (k: string) =>
-        !EXCLUDED_PREF_PATTERNS.some((p) => k.startsWith(p)) &&
-        !(k in prefs),
+        !EXCLUDED_PREF_PATTERNS.some((p) => k.startsWith(p)) && !(k in prefs),
     );
   for (const key of dynamicKeys) {
     try {

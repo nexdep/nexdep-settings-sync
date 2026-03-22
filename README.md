@@ -26,14 +26,14 @@ Switching between computers shouldn't mean reconfiguring Zotero every time. **Zo
 
 All Zotero preferences are dynamically collected and synced, organized by pane:
 
-| Pane | Examples |
-| --- | --- |
-| **General** | Language, color scheme, file handling, auto-rename, groups, etc. |
-| **Sync** | Auto-sync, storage protocol, download mode, etc. |
-| **Export** | Quick Copy format, site-specific settings, etc. |
-| **Cite** | Citation dialog mode, custom `.csl` styles, etc. |
-| **Advanced** | Keyboard shortcuts, feeds, full-text indexing, etc. |
-| **Installed Plugins** | Third-party `.xpi` files and their preferences |
+| Pane                  | Examples                                                         |
+| --------------------- | ---------------------------------------------------------------- |
+| **General**           | Language, color scheme, file handling, auto-rename, groups, etc. |
+| **Sync**              | Auto-sync, storage protocol, download mode, etc.                 |
+| **Export**            | Quick Copy format, site-specific settings, etc.                  |
+| **Cite**              | Citation dialog mode, custom `.csl` styles, etc.                 |
+| **Advanced**          | Keyboard shortcuts, feeds, full-text indexing, etc.              |
+| **Installed Plugins** | Third-party `.xpi` files and their preferences                   |
 
 ### What's NOT Synced
 
