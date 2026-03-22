@@ -1,4 +1,4 @@
-pref-description = 使用 Zotero 内置同步功能，在多台设备间同步您的设置、自定义引用样式和网站特定设置。
+pref-description = 使用 Zotero 内置同步功能，在多台设备间同步您的设置、已安装插件、自定义引用样式和网站特定设置。
 pref-note = 注意：设备特定的路径（数据存储位置、已链接附件的根目录）不会被同步。首次同步时将在您的文献库中创建「[SettingsSync] DO NOT DELETE」文献集。
 pref-btn-sync = 
     .label = 同步到云端
@@ -11,8 +11,8 @@ pref-last-synced-unknown = 上次同步：未知
 pref-last-synced = 上次同步：{ $time }
 pref-syncing = 正在同步...
 pref-applying = 正在应用...
-pref-sync-success = 已同步 { $prefs } 项设置 + { $styles } 个样式 + { $sites } 个网站设置！
-pref-apply-success = 已应用 { $prefs } 项设置 + { $styles } 个样式 + { $sites } 个网站设置！
+pref-sync-success = 设置已成功同步到云端！
+pref-apply-success = 已成功从云端应用设置！
 pref-error-sync = 同步出错：{ $error }
 pref-error-apply = 应用出错：{ $error }
 pref-error-no-data = 未找到设置数据，请先从其他设备同步。

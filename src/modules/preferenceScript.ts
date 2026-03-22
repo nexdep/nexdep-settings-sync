@@ -22,71 +22,17 @@ const DEFAULT_STYLES = [
   "vancouver.csl",
 ];
 
+const EXCLUDED_PREF_PATTERNS = [
+  "extensions.zotero.dataDir",
+  "extensions.zotero.firstRun",
+  "extensions.zotero.prefVersion",
+];
+
+// Non-extension prefs to sync (extension.* prefs are collected dynamically)
 const PREF_KEYS = [
   "browser.theme.toolbar-theme",
   "intl.locale.requested",
-  "extensions.zotero.itemPaneHeader",
-  "extensions.zotero.itemPaneHeader.bibEntry.style",
-  "extensions.zotero.itemPaneHeader.bibEntry.locale",
-  "extensions.zotero.downloadAssociatedFiles",
-  "extensions.zotero.autoRecognizeFiles",
-  "extensions.zotero.automaticSnapshots",
-  "extensions.zotero.autoRenameFiles",
-  "extensions.zotero.autoRenameFiles.fileTypes",
-  "extensions.zotero.autoRenameFiles.linked",
-  "extensions.zotero.attachmentRenameTemplate",
-  "extensions.zotero.fileHandler.pdf",
-  "extensions.zotero.fileHandler.epub",
-  "extensions.zotero.fileHandler.snapshot",
-  "extensions.zotero.openReaderInNewWindow",
-  "extensions.zotero.tabs.title.reader",
-  "extensions.zotero.reader.autoDisableTool.image",
-  "extensions.zotero.reader.autoDisableTool.note",
-  "extensions.zotero.reader.autoDisableTool.text",
-  "extensions.zotero.reader.ebookFontFamily",
-  "extensions.zotero.reader.ebookHyphenate",
-  "extensions.zotero.openURL.resolver",
-  "extensions.zotero.automaticTags",
-  "extensions.zotero.trashAutoEmptyDays",
-  "extensions.zotero.groups.copyChildNotes",
-  "extensions.zotero.groups.copyChildFileAttachments",
-  "extensions.zotero.groups.copyAnnotations",
-  "extensions.zotero.groups.copyChildLinks",
-  "extensions.zotero.groups.copyTags",
-  "extensions.zotero.sync.autoSync",
-  "extensions.zotero.sync.fulltext.enabled",
-  "extensions.zotero.sync.storage.enabled",
-  "extensions.zotero.sync.storage.protocol",
-  "extensions.zotero.sync.storage.scheme",
-  "extensions.zotero.sync.storage.url",
-  "extensions.zotero.sync.storage.username",
-  "extensions.zotero.sync.storage.downloadMode.personal",
-  "extensions.zotero.sync.storage.groups.enabled",
-  "extensions.zotero.sync.storage.downloadMode.groups",
-  "extensions.zotero.export.quickCopy.setting",
-  "extensions.zotero.export.quickCopy.locale",
-  "extensions.zotero.export.noteQuickCopy.setting",
-  "extensions.zotero.export.quickCopy.dragLimit",
-  "extensions.zotero.export.citePaperJournalArticleURL",
-  "extensions.zotero.integration.useClassicAddCitationDialog",
-  "extensions.zotero.automaticScraperUpdates",
-  "extensions.zotero.reportTranslationFailure",
-  "extensions.zotero.httpServer.localAPI.enabled",
   "bidi.browser.ui",
-  // Excluded: baseAttachmentPath and dataDir are device-specific
-  "extensions.zotero.keys.newItem",
-  "extensions.zotero.keys.newNote",
-  "extensions.zotero.keys.library",
-  "extensions.zotero.keys.quicksearch",
-  "extensions.zotero.keys.copySelectedItemCitationsToClipboard",
-  "extensions.zotero.keys.copySelectedItemsToClipboard",
-  "extensions.zotero.keys.toggleAllRead",
-  "extensions.zotero.feeds.sortAscending",
-  "extensions.zotero.feeds.defaultTTL",
-  "extensions.zotero.feeds.defaultCleanupReadAfter",
-  "extensions.zotero.feeds.defaultCleanupUnreadAfter",
-  "extensions.zotero.fulltext.textMaxLength",
-  "extensions.zotero.fulltext.pdfMaxPages",
 ];
 
 export async function registerPrefsScripts(_window: Window) {
@@ -139,7 +85,7 @@ function showToast(message: string, type: "success" | "fail" = "success") {
 }
 
 async function isSyncReady(): Promise<boolean> {
-  const autoSync = Zotero.Prefs.get("sync.autoSync") as boolean;
+  const autoSync = Zotero.Prefs.get("extensions.zotero.sync.autoSync", true) as boolean;
   const apiKey = await Zotero.Sync.Data.Local.getAPIKey();
   return autoSync && !!apiKey;
 }
@@ -178,8 +124,8 @@ async function updateLastSyncTime() {
     );
     el.textContent = data.timestamp
       ? getString("pref-last-synced", {
-          args: { time: new Date(data.timestamp).toLocaleString() },
-        })
+        args: { time: new Date(data.timestamp).toLocaleString() },
+      })
       : getString("pref-last-synced-unknown");
   } catch {
     el.textContent = getString("pref-last-synced-never");
@@ -229,9 +175,7 @@ async function getCustomStyles(): Promise<string[]> {
     .filter((f: string) => f.endsWith(".csl") && !DEFAULT_STYLES.includes(f));
 }
 
-async function syncStylesToCloud(
-  collection: Zotero.Collection,
-): Promise<number> {
+async function syncStylesToCloud(collection: Zotero.Collection) {
   const customStyles = await getCustomStyles();
   const stylesDir = getStylesDir();
 
@@ -243,41 +187,87 @@ async function syncStylesToCloud(
     }
   }
   for (const styleName of customStyles) {
-    const stylePath = PathUtils.join(stylesDir, styleName);
     await Zotero.Attachments.importFromFile({
-      file: stylePath,
+      file: PathUtils.join(stylesDir, styleName),
       parentItemID: undefined,
       collections: [collection.id],
     });
   }
-
-  return customStyles.length;
 }
 
-async function applyStylesFromCloud(
-  collection: Zotero.Collection,
-): Promise<number> {
+async function applyStylesFromCloud(collection: Zotero.Collection) {
   const stylesDir = getStylesDir();
-  let count = 0;
-
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
     if (item.isAttachment() && item.attachmentFilename?.endsWith(".csl")) {
       const sourcePath = await item.getFilePathAsync();
       if (sourcePath) {
-        const destPath = PathUtils.join(stylesDir, item.attachmentFilename);
-        await IOUtils.copy(sourcePath, destPath);
-        count++;
+        await IOUtils.copy(sourcePath, PathUtils.join(stylesDir, item.attachmentFilename));
       }
     }
   }
+}
 
-  return count;
+function getAddonManager() {
+  return (ChromeUtils.importESModule
+    ? ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs")
+    : ChromeUtils.import("resource://gre/modules/AddonManager.jsm")
+  ).AddonManager;
+}
+
+async function getInstalledPluginPaths(): Promise<string[]> {
+  const profDir = Services.dirsvc.get("ProfD", Components.interfaces.nsIFile);
+  const extDir = PathUtils.join(profDir.path, "extensions");
+  if (!(await IOUtils.exists(extDir))) return [];
+  const selfId = addon.data.config.addonID;
+  return (await IOUtils.getChildren(extDir)).filter(
+    (f: string) => f.endsWith(".xpi") && !PathUtils.filename(f).startsWith(selfId),
+  );
+}
+
+async function syncPluginsToCloud(collection: Zotero.Collection) {
+  const pluginPaths = await getInstalledPluginPaths();
+
+  const itemIDs = collection.getChildItems(true);
+  for (const id of itemIDs) {
+    const item = Zotero.Items.get(id);
+    if (item.isAttachment() && item.attachmentFilename?.endsWith(".xpi")) {
+      await item.eraseTx();
+    }
+  }
+  for (const pluginPath of pluginPaths) {
+    await Zotero.Attachments.importFromFile({
+      file: pluginPath,
+      parentItemID: undefined,
+      collections: [collection.id],
+    });
+  }
+}
+
+async function applyPluginsFromCloud(collection: Zotero.Collection) {
+  const AM = getAddonManager();
+  const itemIDs = collection.getChildItems(true);
+  for (const id of itemIDs) {
+    const item = Zotero.Items.get(id);
+    if (item.isAttachment() && item.attachmentFilename?.endsWith(".xpi")) {
+      const sourcePath = await item.getFilePathAsync();
+      if (sourcePath) {
+        // @ts-expect-error - nsIFile constructor
+        const file = Components.classes["@mozilla.org/file/local;1"]
+          .createInstance(Components.interfaces.nsIFile);
+        file.initWithPath(sourcePath);
+        const install = await AM.getInstallForFile(file);
+        if (install) await install.install();
+      }
+    }
+  }
 }
 
 function getAllPreferences(): Record<string, any> {
   const prefs: Record<string, any> = {};
+  const rootBranch = Zotero.Prefs.rootBranch;
+
   for (const key of PREF_KEYS) {
     try {
       prefs[key] = Zotero.Prefs.get(key, true);
@@ -285,6 +275,22 @@ function getAllPreferences(): Record<string, any> {
       // Skip if pref doesn't exist
     }
   }
+
+  const dynamicKeys = rootBranch
+    .getChildList("extensions.")
+    .filter(
+      (k: string) =>
+        !EXCLUDED_PREF_PATTERNS.some((p) => k.startsWith(p)) &&
+        !(k in prefs),
+    );
+  for (const key of dynamicKeys) {
+    try {
+      prefs[key] = Zotero.Prefs.get(key, true);
+    } catch {
+      // Skip if pref can't be read
+    }
+  }
+
   return prefs;
 }
 
@@ -363,21 +369,14 @@ async function onSyncToCloud() {
         collections: [collection.id],
       });
     }
+    await IOUtils.remove(tempPath, { ignoreAbsent: true });
 
-    const styleCount = await syncStylesToCloud(collection);
+    await syncStylesToCloud(collection);
+    await syncPluginsToCloud(collection);
 
     await Zotero.Sync.Runner.sync();
     updateLastSyncTime();
-    showToast(
-      getString("pref-sync-success", {
-        args: {
-          prefs: Object.keys(data.preferences).length,
-          styles: styleCount,
-          sites: siteSettings.length,
-        },
-      }),
-      "success",
-    );
+    showToast(getString("pref-sync-success"));
   } catch (e) {
     showToast(
       getString("pref-error-sync", { args: { error: String(e) } }),
@@ -426,22 +425,13 @@ async function onApplyFromCloud() {
       return;
     }
 
+    await applyStylesFromCloud(collection);
+    await applyPluginsFromCloud(collection);
+
     applyPreferences(data.preferences);
     if (data.siteSettings) await applySiteSettings(data.siteSettings);
 
-    const styleCount = await applyStylesFromCloud(collection);
-    const siteCount = data.siteSettings?.length || 0;
-
-    showToast(
-      getString("pref-apply-success", {
-        args: {
-          prefs: Object.keys(data.preferences).length,
-          styles: styleCount,
-          sites: siteCount,
-        },
-      }),
-      "success",
-    );
+    showToast(getString("pref-apply-success"));
 
     const win = addon.data.prefs?.window;
     if (win?.confirm(getString("pref-confirm-restart"))) {

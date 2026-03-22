@@ -8,7 +8,7 @@ export function createZToolkit() {
   zt.basicOptions.api.pluginID = config.addonID;
   zt.ProgressWindow.setIconURI(
     "default",
-    `chrome://${config.addonRef}/content/icons/favicon.png`,
+    `chrome://${config.addonRef}/content/icons/sync_icon.svg`,
   );
   return zt;
 }

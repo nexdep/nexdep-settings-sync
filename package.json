@@ -1,24 +1,24 @@
 {
-  "name": "zotero-setting-sync",
+  "name": "zotero-settings-sync",
   "type": "module",
   "version": "1.0.0",
-  "description": "Sync Zotero settings across devices",
+  "description": "Sync Zotero settings, plugins, citation styles, and site-specific settings across devices",
   "config": {
     "addonName": "Zotero Settings Sync",
-    "addonID": "zotero-setting-sync@gaviiiinnnn.github.io",
+    "addonID": "zotero-settings-sync@gaviiiinnnn.github.io",
     "addonRef": "settingsync",
-    "addonInstance": "SettingSync",
+    "addonInstance": "SettingsSync",
     "prefsPrefix": "extensions.zotero.settingsync"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gaviiiinnnn/zotero-setting-sync.git"
+    "url": "git+https://github.com/gaviiiinnnn/zotero-settings-sync.git"
   },
   "author": "gaviiiinnnn",
   "bugs": {
-    "url": "https://github.com/gaviiiinnnn/zotero-setting-sync/issues"
+    "url": "https://github.com/gaviiiinnnn/zotero-settings-sync/issues"
   },
-  "homepage": "https://github.com/gaviiiinnnn/zotero-setting-sync#readme",
+  "homepage": "https://github.com/gaviiiinnnn/zotero-settings-sync#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "zotero-plugin serve",

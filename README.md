@@ -1,18 +1,19 @@
 # Zotero Settings Sync
 
-[![Zotero 7](https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
+[![Zotero 8](https://img.shields.io/badge/Zotero-8-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 [![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square)](https://www.gnu.org/licenses/agpl-3.0)
 
-Seamlessly synchronize your Zotero settings, custom citation styles, and site-specific settings across multiple devices using Zotero's built-in sync infrastructure.
+Seamlessly synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across multiple devices using Zotero's built-in sync infrastructure.
 
 ## Why This Plugin?
 
-Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Settings Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click—no external accounts or services required, just your existing Zotero account.
+Switching between computers shouldn't mean reconfiguring Zotero every time. **Zotero Settings Sync** allows you to save your carefully tuned settings to the cloud and restore them on any device with a single click, no external accounts or services required, just your existing Zotero account.
 
 ## Features
 
-- **Settings Sync** — Syncs 63 Zotero settings including appearance, file handling, reader settings, keyboard shortcuts, and more
+- **Settings Sync** — Dynamically syncs all Zotero preferences across General, Sync, Export, Cite, and Advanced panes, plus third-party plugin preferences
+- **Plugin Sync** — Syncs installed third-party plugins (`.xpi` files) via AddonManager API
 - **Citation Styles Sync** — Syncs your custom `.csl` citation style files (default Zotero styles are excluded)
 - **Site-Specific Settings Sync** — Syncs Quick Copy settings configured for specific websites
 - **Native Integration** — Uses Zotero's built-in sync, no external services needed
@@ -21,26 +22,18 @@ Switching between computers shouldn't mean reconfiguring Zotero every time. **Zo
 
 ## What Gets Synced
 
-### Settings (63 items)
+### Settings
 
-| Category               | Examples                                                    |
-| ---------------------- | ----------------------------------------------------------- |
-| **Appearance**         | UI language, theme, item pane header style                  |
-| **File Handling**      | Auto-rename rules, attachment templates, PDF/EPUB handlers  |
-| **Reader**             | Font settings, annotation tools, tab behavior               |
-| **Sync Configuration** | Storage settings, group sync options                        |
-| **Quick Copy**         | Default export format, citation locale, drag limits         |
-| **Keyboard Shortcuts** | Custom shortcuts for common actions                         |
-| **Feeds**              | RSS feed settings, cleanup intervals                        |
-| **Advanced**           | Full-text indexing limits, translator settings, API options |
+All Zotero preferences are dynamically collected and synced, organized by pane:
 
-### Custom Citation Styles
-
-All `.csl` files you've added to Zotero (excluding the 15 default styles) are synced automatically.
-
-### Site-Specific Quick Copy Settings
-
-Your per-website Quick Copy configurations stored in Zotero's database.
+| Pane | Examples |
+| --- | --- |
+| **General** | Language, color scheme, file handling, auto-rename, groups, etc. |
+| **Sync** | Auto-sync, storage protocol, download mode, etc. |
+| **Export** | Quick Copy format, site-specific settings, etc. |
+| **Cite** | Citation dialog mode, custom `.csl` styles, etc. |
+| **Advanced** | Keyboard shortcuts, feeds, full-text indexing, etc. |
+| **Installed Plugins** | Third-party `.xpi` files and their preferences |
 
 ### What's NOT Synced
 
@@ -48,6 +41,7 @@ The following device-specific settings are intentionally excluded:
 
 - **Data Directory** — Different on each computer
 - **Linked Attachment Base Directory** — Device-specific path
+- **Zotero Account Credentials** — Your sync username and API key are never included in the sync data
 
 ## How It Works
 
@@ -59,16 +53,17 @@ The following device-specific settings are intentionally excluded:
 │  │  ├── settings.json (~3 KB)                          │    │
 │  │  ├── custom-style-1.csl                             │    │
 │  │  ├── custom-style-2.csl                             │    │
+│  │  ├── plugin-name@author.xpi                         │    │
 │  │  └── ...                                            │    │
 │  └─────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────┘
-                              │
+                              ▲
                               │ Zotero Sync
                               ▼
                     ┌─────────────────┐
                     │  Zotero Cloud   │
                     └─────────────────┘
-                              │
+                              ▲
                               │ Zotero Sync
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -78,16 +73,17 @@ The following device-specific settings are intentionally excluded:
 
 The plugin creates a dedicated collection in your library containing:
 
-- `settings.json` — All setting values and site-specific settings
+- `settings.json` — All setting values, third-party plugin preferences, and site-specific settings
 - Individual `.csl` files — Your custom citation styles
+- Individual `.xpi` files — Your installed third-party plugins
 
 Data syncs through Zotero's standard sync mechanism.
 
 ## Installation
 
 1. Download the latest `.xpi` file from [Releases](../../releases)
-2. In Zotero, go to **Tools → Add-ons**
-3. Click the gear icon → **Install Add-on From File**
+2. In Zotero, go to **Tools → Plugins**
+3. Click the top right corner gear icon → **Install Plugin From File**
 4. Select the downloaded `.xpi` file
 5. Restart Zotero
 
@@ -95,9 +91,10 @@ Data syncs through Zotero's standard sync mechanism.
 
 ### Initial Setup
 
-1. Ensure Zotero sync is configured (**Edit → Settings → Sync**)
-2. Enable **"Sync automatically"**
-3. Go to **Edit → Settings → Settings Sync**
+1. Ensure Zotero sync is configured: **Edit → Settings → Sync** (Windows/Linux) or **Zotero → Preferences → Sync** (macOS)
+2. Login using Zotero account
+3. Enable **"Sync automatically"**
+4. Go to **Edit → Settings → Settings Sync** (Windows/Linux) or **Zotero → Preferences → Settings Sync** (macOS)
 
 ### Sync to Cloud (Save Settings)
 
@@ -108,13 +105,13 @@ Data syncs through Zotero's standard sync mechanism.
 ### Apply from Cloud (Restore Settings)
 
 1. On a new device, install the plugin
-2. Go to **Edit → Settings → Settings Sync**
+2. Go to **Edit → Settings → Settings Sync** (Windows/Linux) or **Zotero → Preferences → Settings Sync** (macOS)
 3. Click **"Apply from Cloud"**
 4. Restart Zotero when prompted
 
 ## Requirements
 
-- Zotero 7 or later
+- Zotero 8
 - Zotero account with sync enabled
 - "Sync automatically" option enabled
 
@@ -135,8 +132,8 @@ This plugin is built using the [Zotero Plugin Template](https://github.com/windi
 
 ```bash
 # Clone the repository
-git clone https://github.com/gaviiiinnnn/zotero-setting-sync.git
-cd zotero-setting-sync
+git clone https://github.com/gaviiiinnnn/zotero-settings-sync.git
+cd zotero-settings-sync
 
 # Install dependencies
 npm install
@@ -156,7 +153,6 @@ src/
 ├── addon.ts              # Addon class definition
 ├── hooks.ts              # Lifecycle hooks
 ├── modules/
-│   ├── registration.ts   # Setting pane registration
 │   └── preferenceScript.ts # Core sync logic
 └── utils/
     ├── locale.ts         # Localization utilities

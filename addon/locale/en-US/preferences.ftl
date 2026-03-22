@@ -1,4 +1,4 @@
-pref-description = Synchronize your Zotero settings, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
+pref-description = Synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
 pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
 pref-btn-sync = 
     .label = Sync to Cloud
@@ -11,8 +11,8 @@ pref-last-synced-unknown = Last synced: Unknown
 pref-last-synced = Last synced: { $time }
 pref-syncing = Syncing...
 pref-applying = Applying...
-pref-sync-success = { $prefs } settings + { $styles } styles + { $sites } sites synced!
-pref-apply-success = { $prefs } settings + { $styles } styles + { $sites } sites applied!
+pref-sync-success = Settings synced to cloud successfully!
+pref-apply-success = Settings applied from cloud successfully!
 pref-error-sync = Error syncing: { $error }
 pref-error-apply = Error applying: { $error }
 pref-error-no-data = No setting data found. Sync from another device first.
