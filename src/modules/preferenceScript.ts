@@ -22,10 +22,13 @@ const DEFAULT_STYLES = [
   "vancouver.csl",
 ];
 
-const EXCLUDED_PREF_PATTERNS = [
-  "extensions.zotero.dataDir",
-  "extensions.zotero.baseAttachmentPath",
-];
+function isDevicePath(value: any): boolean {
+  if (typeof value !== "string") return false;
+  return (
+    /^[A-Z]:\\/.test(value) ||
+    /^\/(?:Users|home|root|opt|var|tmp)\//.test(value)
+  );
+}
 
 // Non-extension prefs to sync (extension.* prefs are collected dynamically)
 const PREF_KEYS = [
@@ -252,6 +255,14 @@ async function syncStylesToCloud(collection: Zotero.Collection) {
 
 async function applyStylesFromCloud(collection: Zotero.Collection) {
   const stylesDir = getStylesDir();
+
+  const localCustom = await getCustomStyles();
+  for (const name of localCustom) {
+    await IOUtils.remove(PathUtils.join(stylesDir, name), {
+      ignoreAbsent: true,
+    });
+  }
+
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
@@ -333,7 +344,8 @@ function getAllPreferences(): Record<string, any> {
 
   for (const key of PREF_KEYS) {
     try {
-      prefs[key] = Zotero.Prefs.get(key, true);
+      const val = Zotero.Prefs.get(key, true);
+      if (!isDevicePath(val)) prefs[key] = val;
     } catch {
       // Skip if pref doesn't exist
     }
@@ -341,13 +353,11 @@ function getAllPreferences(): Record<string, any> {
 
   const dynamicKeys = rootBranch
     .getChildList("extensions.")
-    .filter(
-      (k: string) =>
-        !EXCLUDED_PREF_PATTERNS.some((p) => k.startsWith(p)) && !(k in prefs),
-    );
+    .filter((k: string) => !(k in prefs));
   for (const key of dynamicKeys) {
     try {
-      prefs[key] = Zotero.Prefs.get(key, true);
+      const val = Zotero.Prefs.get(key, true);
+      if (!isDevicePath(val)) prefs[key] = val;
     } catch {
       // Skip if pref can't be read
     }
