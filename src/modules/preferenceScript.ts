@@ -25,8 +25,6 @@ const DEFAULT_STYLES = [
 const EXCLUDED_PREF_PATTERNS = [
   "extensions.zotero.dataDir",
   "extensions.zotero.baseAttachmentPath",
-  "extensions.zotero.firstRun",
-  "extensions.zotero.prefVersion",
 ];
 
 // Non-extension prefs to sync (extension.* prefs are collected dynamically)
