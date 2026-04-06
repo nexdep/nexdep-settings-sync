@@ -23,7 +23,7 @@ Each category can be individually toggled on or off. All are enabled by default.
 
 ### What's NOT Synced
 
-- **Data Directory** and **Linked Attachment Base Directory** — device-specific paths, excluded to prevent conflicts
+- **Device-specific file paths** — any file path (e.g., data directory, attachment base directory) is automatically detected and excluded
 - **Zotero Account Credentials** — never included in sync data
 
 ## How It Works
