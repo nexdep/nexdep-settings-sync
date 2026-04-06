@@ -12,6 +12,29 @@
       style="margin: 0 0 16px 0; color: #888; font-size: 0.9em"
     ></html:p>
 
+    <vbox style="margin: 0 0 12px 0; gap: 4px">
+      <checkbox
+        id="prefsync-cat-preferences"
+        label="Preferences (Zotero settings and plugin configurations)"
+        checked="true"
+      />
+      <checkbox
+        id="prefsync-cat-installedPlugins"
+        label="Installed plugins (.xpi)"
+        checked="true"
+      />
+      <checkbox
+        id="prefsync-cat-citationStyles"
+        label="Custom citation styles (.csl)"
+        checked="true"
+      />
+      <checkbox
+        id="prefsync-cat-siteSettings"
+        label="Site-specific export settings"
+        checked="true"
+      />
+    </vbox>
+
     <hbox style="gap: 12px">
       <button id="prefsync-btn-sync" data-l10n-id="pref-btn-sync" />
       <button id="prefsync-btn-apply" data-l10n-id="pref-btn-apply" />

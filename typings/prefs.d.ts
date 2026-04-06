@@ -7,7 +7,10 @@
 declare namespace _ZoteroTypes {
   interface Prefs {
     PluginPrefsMap: {
-      
+      "sync.preferences": boolean;
+      "sync.installedPlugins": boolean;
+      "sync.citationStyles": boolean;
+      "sync.siteSettings": boolean;
     };
   }
 }

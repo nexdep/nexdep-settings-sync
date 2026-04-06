@@ -24,6 +24,7 @@ const DEFAULT_STYLES = [
 
 const EXCLUDED_PREF_PATTERNS = [
   "extensions.zotero.dataDir",
+  "extensions.zotero.baseAttachmentPath",
   "extensions.zotero.firstRun",
   "extensions.zotero.prefVersion",
 ];
@@ -34,6 +35,35 @@ const PREF_KEYS = [
   "intl.locale.requested",
   "bidi.browser.ui",
 ];
+
+const SYNC_CATEGORIES = [
+  {
+    id: "preferences",
+    prefKey: "extensions.zotero.settingsync.sync.preferences",
+  },
+  {
+    id: "installedPlugins",
+    prefKey: "extensions.zotero.settingsync.sync.installedPlugins",
+  },
+  {
+    id: "citationStyles",
+    prefKey: "extensions.zotero.settingsync.sync.citationStyles",
+  },
+  {
+    id: "siteSettings",
+    prefKey: "extensions.zotero.settingsync.sync.siteSettings",
+  },
+] as const;
+
+function isCategoryEnabled(id: string): boolean {
+  const cat = SYNC_CATEGORIES.find((c) => c.id === id);
+  if (!cat) return true;
+  try {
+    return Zotero.Prefs.get(cat.prefKey, true) as boolean;
+  } catch {
+    return true;
+  }
+}
 
 export async function registerPrefsScripts(_window: Window) {
   addon.data.prefs = { window: _window };
@@ -46,6 +76,18 @@ export async function registerPrefsScripts(_window: Window) {
   setInterval(tick, 1000);
 }
 
+function updateButtonState(doc: Document) {
+  const anyChecked = SYNC_CATEGORIES.some((cat) => isCategoryEnabled(cat.id));
+  const syncBtn = doc.getElementById(
+    "prefsync-btn-sync",
+  ) as HTMLButtonElement | null;
+  const applyBtn = doc.getElementById(
+    "prefsync-btn-apply",
+  ) as HTMLButtonElement | null;
+  if (syncBtn) syncBtn.disabled = !anyChecked;
+  if (applyBtn) applyBtn.disabled = !anyChecked;
+}
+
 function bindPrefEvents() {
   const doc = addon.data.prefs?.window.document;
   if (!doc) return;
@@ -55,6 +97,18 @@ function bindPrefEvents() {
   doc
     .getElementById("prefsync-btn-apply")
     ?.addEventListener("command", onApplyFromCloud);
+
+  for (const cat of SYNC_CATEGORIES) {
+    const cb = doc.getElementById(`prefsync-cat-${cat.id}`);
+    if (cb) {
+      (cb as any).checked = isCategoryEnabled(cat.id);
+      cb.addEventListener("command", () => {
+        Zotero.Prefs.set(cat.prefKey, (cb as any).checked, true);
+        updateButtonState(doc);
+      });
+    }
+  }
+  updateButtonState(doc);
 }
 
 function setButtonLoading(
@@ -350,16 +404,32 @@ async function onSyncToCloud() {
 
   try {
     const collection = await getOrCreateCollection();
-    const siteSettings = await getSiteSettings();
-    const data = {
-      version: 1,
-      timestamp: new Date().toISOString(),
-      preferences: getAllPreferences(),
-      siteSettings,
-    };
+
+    let data: any = { version: 1 };
+    const existingAttachment = await findPreferencesAttachment(collection);
+    if (existingAttachment) {
+      const existingPath = await existingAttachment.getFilePathAsync();
+      if (existingPath) {
+        try {
+          data = JSON.parse(
+            (await Zotero.File.getContentsAsync(existingPath)) as string,
+          );
+        } catch {
+          // Start fresh if existing file is corrupted
+        }
+      }
+    }
+
+    data.timestamp = new Date().toISOString();
+    if (isCategoryEnabled("preferences")) {
+      data.preferences = getAllPreferences();
+    }
+    if (isCategoryEnabled("siteSettings")) {
+      data.siteSettings = await getSiteSettings();
+    }
     const jsonContent = JSON.stringify(data, null, 2);
 
-    let attachment = await findPreferencesAttachment(collection);
+    let attachment = existingAttachment;
     const tempPath = PathUtils.join(
       Zotero.getTempDirectory().path,
       ATTACHMENT_NAME,
@@ -381,8 +451,12 @@ async function onSyncToCloud() {
     }
     await IOUtils.remove(tempPath, { ignoreAbsent: true });
 
-    await syncStylesToCloud(collection);
-    await syncPluginsToCloud(collection);
+    if (isCategoryEnabled("citationStyles")) {
+      await syncStylesToCloud(collection);
+    }
+    if (isCategoryEnabled("installedPlugins")) {
+      await syncPluginsToCloud(collection);
+    }
 
     await Zotero.Sync.Runner.sync();
     updateLastSyncTime();
@@ -430,16 +504,18 @@ async function onApplyFromCloud() {
     const content = await Zotero.File.getContentsAsync(filePath);
     const data = JSON.parse(content as string);
 
-    if (!data.preferences) {
-      showToast(getString("pref-error-format"), "fail");
-      return;
+    if (isCategoryEnabled("citationStyles")) {
+      await applyStylesFromCloud(collection);
     }
-
-    await applyStylesFromCloud(collection);
-    await applyPluginsFromCloud(collection);
-
-    applyPreferences(data.preferences);
-    if (data.siteSettings) await applySiteSettings(data.siteSettings);
+    if (isCategoryEnabled("installedPlugins")) {
+      await applyPluginsFromCloud(collection);
+    }
+    if (isCategoryEnabled("preferences") && data.preferences) {
+      applyPreferences(data.preferences);
+    }
+    if (isCategoryEnabled("siteSettings") && data.siteSettings) {
+      await applySiteSettings(data.siteSettings);
+    }
 
     showToast(getString("pref-apply-success"));
 
