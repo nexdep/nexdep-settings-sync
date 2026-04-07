@@ -1,14 +1,22 @@
 <p align="center">
-  <img src="addon/content/icons/logo.png" alt="Zotero Settings Sync" width="480">
+  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/logo.webp" alt="Zotero Settings Sync" width="480">
 </p>
 
 <p align="center">
   <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-8-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 8"></a>
   <a href="https://github.com/windingwind/zotero-plugin-template"><img src="https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github" alt="Using Zotero Plugin Template"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square" alt="License: AGPL v3"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS">
+  <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
 </p>
 
-Synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync. No external accounts or services required.
+Synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync. No external accounts or services required. Supports English, Simplified Chinese, and Traditional Chinese.
+
+<p align="center">
+  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/screenshot.webp?updatedAt=1775540160999" alt="Settings Sync Preferences Pane" width="700">
+</p>
 
 ## What Gets Synced
 
