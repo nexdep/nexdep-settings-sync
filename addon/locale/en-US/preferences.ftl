@@ -24,3 +24,11 @@ pref-confirm-restart = Some settings require restarting Zotero.
 
     Restart now?
 pref-toast-title = Settings Sync
+pref-cat-preferences =
+    .label = Preferences (Zotero settings and plugin configurations)
+pref-cat-installed-plugins =
+    .label = Installed plugins (.xpi)
+pref-cat-citation-styles =
+    .label = Custom citation styles (.csl)
+pref-cat-site-settings =
+    .label = Site-specific export settings

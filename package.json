@@ -1,7 +1,7 @@
 {
   "name": "zotero-settings-sync",
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Sync Zotero settings, plugins, citation styles, and site-specific settings across devices",
   "config": {
     "addonName": "Zotero Settings Sync",

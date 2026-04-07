@@ -1,4 +1,4 @@
-pref-description = 使用 Zotero 內建同步功能，在多台裝置間同步您的設定、已安裝外掛、自訂引用樣式和網站特定設定。
+pref-description = 使用 Zotero 內建同步功能，在多台裝置間同步您的設定、已安裝插件、自訂引用樣式和網站特定設定。
 pref-note = 注意：裝置特定的路徑（資料目錄所在位置、連結的附加檔來源目錄）不會被同步。首次同步時將在您的文獻庫中建立「[SettingsSync] DO NOT DELETE」文獻集。
 pref-btn-sync = 
     .label = 同步到雲端
@@ -24,3 +24,11 @@ pref-confirm-restart = 部分設定需要重新啟動 Zotero 才能生效。
 
     是否立即重新啟動？
 pref-toast-title = 設定同步
+pref-cat-preferences =
+    .label = 偏好設定（Zotero 設定和插件配置）
+pref-cat-installed-plugins =
+    .label = 已安裝插件（.xpi）
+pref-cat-citation-styles =
+    .label = 自訂引用樣式（.csl）
+pref-cat-site-settings =
+    .label = 網站特定匯出設定
