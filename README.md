@@ -115,6 +115,9 @@ cd zotero-settings-sync
 # Install dependencies
 npm install
 
+# Copy .env.example to .env and fill in your local Zotero paths
+cp .env.example .env   # Windows: copy .env.example .env
+
 # Start development server (with hot reload)
 npm start
 
