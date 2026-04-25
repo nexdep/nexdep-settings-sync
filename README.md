@@ -22,7 +22,7 @@ Synchronize your Zotero settings, plugin configurations, installed plugins, cust
 
 | Category                   | Details                                                                  |
 | -------------------------- | ------------------------------------------------------------------------ |
-| **Zotero Settings**        | Curated Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
+| **Zotero Settings**        | Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
 | **Plugin Configurations**  | Third-party plugin configurations                                        |
 | **Installed Plugins**      | Third-party `.xpi` plugin files                                          |
 | **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)                |
@@ -69,7 +69,7 @@ The plugin stores your settings in a dedicated collection (`[SettingsSync] DO NO
 
 1. Download the latest `.xpi` from [Releases](../../releases)
 2. In Zotero: **Tools → Plugins → ⚙ → Install Plugin From File**
-3. Select the `.xpi` file and restart Zotero
+3. Select the `.xpi` file and click open
 
 ## Usage
 
@@ -89,7 +89,7 @@ On another device, click **"Apply from Cloud"** to restore settings. Restart Zot
 
 ### Selective Sync
 
-Use the checkboxes to choose which categories to include. Unchecked categories are skipped in both directions — data from previous syncs is preserved.
+Use the checkboxes to choose which categories to include. Unchecked categories are skipped in both directions, data from previous syncs is preserved.
 
 ## Requirements
 
