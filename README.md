@@ -20,13 +20,13 @@ Synchronize your Zotero settings, plugin configurations, installed plugins, cust
 
 ## What Gets Synced
 
-| Category                   | Details                                                                  |
-| -------------------------- | ------------------------------------------------------------------------ |
+| Category                   | Details                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
 | **Zotero Settings**        | Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
-| **Plugin Configurations**  | Third-party plugin configurations                                        |
-| **Installed Plugins**      | Third-party `.xpi` plugin files                                          |
-| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)                |
-| **Site-specific Settings** | Per-site Quick Copy export rules                                         |
+| **Plugin Configurations**  | Third-party plugin configurations                                |
+| **Installed Plugins**      | Third-party `.xpi` plugin files                                  |
+| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)        |
+| **Site-specific Settings** | Per-site Quick Copy export rules                                 |
 
 Each category can be individually toggled on or off. All are enabled by default.
 
