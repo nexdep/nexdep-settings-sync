@@ -16,10 +16,10 @@ const DEFAULT_STYLES = [
   "elsevier-harvard.csl",
   "harvard-cite-them-right.csl",
   "ieee.csl",
-  "modern-humanities-research-association-notes.csl",
+  "mhra-notes.csl",
   "modern-language-association.csl",
   "nature.csl",
-  "vancouver.csl",
+  "nlm-citation-sequence.csl",
 ];
 
 function isDevicePath(value: any): boolean {
@@ -30,17 +30,87 @@ function isDevicePath(value: any): boolean {
   );
 }
 
-// Non-extension prefs to sync (extension.* prefs are collected dynamically)
-const PREF_KEYS = [
+type PreferenceMap = Record<string, any>;
+
+// Curated Zotero-owned preferences. Third-party plugin prefs are collected
+// dynamically from the remaining extensions.* keys.
+const ZOTERO_PREF_KEYS = [
   "browser.theme.toolbar-theme",
   "intl.locale.requested",
+  "extensions.zotero.itemPaneHeader",
+  "extensions.zotero.itemPaneHeader.bibEntry.style",
+  "extensions.zotero.itemPaneHeader.bibEntry.locale",
+  "extensions.zotero.downloadAssociatedFiles",
+  "extensions.zotero.autoRecognizeFiles",
+  "extensions.zotero.automaticSnapshots",
+  "extensions.zotero.autoRenameFiles",
+  "extensions.zotero.autoRenameFiles.fileTypes",
+  "extensions.zotero.autoRenameFiles.linked",
+  "extensions.zotero.attachmentRenameTemplate",
+  "extensions.zotero.fileHandler.pdf",
+  "extensions.zotero.fileHandler.epub",
+  "extensions.zotero.fileHandler.snapshot",
+  "extensions.zotero.openReaderInNewWindow",
+  "extensions.zotero.tabs.title.reader",
+  "extensions.zotero.reader.autoDisableTool.image",
+  "extensions.zotero.reader.autoDisableTool.note",
+  "extensions.zotero.reader.autoDisableTool.text",
+  "extensions.zotero.reader.ebookFontFamily",
+  "extensions.zotero.reader.ebookHyphenate",
+  "extensions.zotero.openURL.resolver",
+  "extensions.zotero.automaticTags",
+  "extensions.zotero.trashAutoEmptyDays",
+  "extensions.zotero.groups.copyChildNotes",
+  "extensions.zotero.groups.copyChildFileAttachments",
+  "extensions.zotero.groups.copyAnnotations",
+  "extensions.zotero.groups.copyChildLinks",
+  "extensions.zotero.groups.copyTags",
+  "extensions.zotero.sync.autoSync",
+  "extensions.zotero.sync.fulltext.enabled",
+  "extensions.zotero.sync.storage.enabled",
+  "extensions.zotero.sync.storage.protocol",
+  "extensions.zotero.sync.storage.scheme",
+  "extensions.zotero.sync.storage.url",
+  "extensions.zotero.sync.storage.username",
+  "extensions.zotero.sync.storage.downloadMode.personal",
+  "extensions.zotero.sync.storage.groups.enabled",
+  "extensions.zotero.sync.storage.downloadMode.groups",
+  "extensions.zotero.export.quickCopy.setting",
+  "extensions.zotero.export.quickCopy.locale",
+  "extensions.zotero.export.noteQuickCopy.setting",
+  "extensions.zotero.export.quickCopy.dragLimit",
+  "extensions.zotero.export.citePaperJournalArticleURL",
+  "extensions.zotero.integration.useClassicAddCitationDialog",
+  "extensions.zotero.automaticScraperUpdates",
+  "extensions.zotero.reportTranslationFailure",
+  "extensions.zotero.httpServer.localAPI.enabled",
   "bidi.browser.ui",
-];
+  "extensions.zotero.keys.newItem",
+  "extensions.zotero.keys.newNote",
+  "extensions.zotero.keys.library",
+  "extensions.zotero.keys.quicksearch",
+  "extensions.zotero.keys.copySelectedItemCitationsToClipboard",
+  "extensions.zotero.keys.copySelectedItemsToClipboard",
+  "extensions.zotero.keys.toggleAllRead",
+  "extensions.zotero.feeds.sortAscending",
+  "extensions.zotero.feeds.defaultTTL",
+  "extensions.zotero.feeds.defaultCleanupReadAfter",
+  "extensions.zotero.feeds.defaultCleanupUnreadAfter",
+  "extensions.zotero.fulltext.textMaxLength",
+  "extensions.zotero.fulltext.pdfMaxPages",
+] as const;
+
+const ZOTERO_PREF_KEY_SET = new Set<string>(ZOTERO_PREF_KEYS);
+const SETTINGSYNC_PREF_PREFIX = "extensions.zotero.settingsync.";
 
 const SYNC_CATEGORIES = [
   {
-    id: "preferences",
-    prefKey: "extensions.zotero.settingsync.sync.preferences",
+    id: "zoteroPreferences",
+    prefKey: "extensions.zotero.settingsync.sync.zoteroPreferences",
+  },
+  {
+    id: "pluginPreferences",
+    prefKey: "extensions.zotero.settingsync.sync.pluginPreferences",
   },
   {
     id: "installedPlugins",
@@ -338,11 +408,9 @@ async function applyPluginsFromCloud(collection: Zotero.Collection) {
   }
 }
 
-function getAllPreferences(): Record<string, any> {
-  const prefs: Record<string, any> = {};
-  const rootBranch = Zotero.Prefs.rootBranch;
-
-  for (const key of PREF_KEYS) {
+function collectPreferences(keys: readonly string[]): PreferenceMap {
+  const prefs: PreferenceMap = {};
+  for (const key of keys) {
     try {
       const val = Zotero.Prefs.get(key, true);
       if (!isDevicePath(val)) prefs[key] = val;
@@ -351,22 +419,61 @@ function getAllPreferences(): Record<string, any> {
     }
   }
 
-  const dynamicKeys = rootBranch
-    .getChildList("extensions.")
-    .filter((k: string) => !(k in prefs));
-  for (const key of dynamicKeys) {
-    try {
-      const val = Zotero.Prefs.get(key, true);
-      if (!isDevicePath(val)) prefs[key] = val;
-    } catch {
-      // Skip if pref can't be read
-    }
-  }
-
   return prefs;
 }
 
-function applyPreferences(prefs: Record<string, any>) {
+function isPluginPreferenceKey(key: string): boolean {
+  return (
+    key.startsWith("extensions.") &&
+    !ZOTERO_PREF_KEY_SET.has(key) &&
+    !key.startsWith(SETTINGSYNC_PREF_PREFIX)
+  );
+}
+
+function getZoteroPreferences(): PreferenceMap {
+  return collectPreferences(ZOTERO_PREF_KEYS);
+}
+
+function getPluginPreferences(): PreferenceMap {
+  return collectPreferences(
+    Zotero.Prefs.rootBranch
+      .getChildList("extensions.")
+      .filter((key: string) => isPluginPreferenceKey(key)),
+  );
+}
+
+function filterPreferences(
+  prefs: PreferenceMap,
+  shouldKeep: (key: string) => boolean,
+): PreferenceMap {
+  return Object.fromEntries(
+    Object.entries(prefs).filter(([key]) => shouldKeep(key)),
+  );
+}
+
+function pickSavedPreferences(
+  data: any,
+  field: "zoteroPreferences" | "pluginPreferences",
+  shouldKeep: (key: string) => boolean,
+): PreferenceMap | undefined {
+  if (data[field]) return data[field];
+  if (!data.preferences) return undefined;
+
+  return filterPreferences(data.preferences, shouldKeep);
+}
+
+function migrateLegacyPreferences(data: any) {
+  if (!data.preferences) return;
+  data.zoteroPreferences =
+    data.zoteroPreferences ??
+    filterPreferences(data.preferences, (key) => ZOTERO_PREF_KEY_SET.has(key));
+  data.pluginPreferences =
+    data.pluginPreferences ??
+    filterPreferences(data.preferences, isPluginPreferenceKey);
+  delete data.preferences;
+}
+
+function applyPreferences(prefs: PreferenceMap) {
   for (const [key, value] of Object.entries(prefs)) {
     if (value !== undefined) {
       try {
@@ -413,7 +520,7 @@ async function onSyncToCloud() {
   try {
     const collection = await getOrCreateCollection();
 
-    let data: any = { version: 1 };
+    let data: any = { version: 2 };
     const existingAttachment = await findPreferencesAttachment(collection);
     if (existingAttachment) {
       const existingPath = await existingAttachment.getFilePathAsync();
@@ -428,9 +535,17 @@ async function onSyncToCloud() {
       }
     }
 
+    const syncZoteroPreferences = isCategoryEnabled("zoteroPreferences");
+    const syncPluginPreferences = isCategoryEnabled("pluginPreferences");
+
+    migrateLegacyPreferences(data);
+    data.version = 2;
     data.timestamp = new Date().toISOString();
-    if (isCategoryEnabled("preferences")) {
-      data.preferences = getAllPreferences();
+    if (syncZoteroPreferences) {
+      data.zoteroPreferences = getZoteroPreferences();
+    }
+    if (syncPluginPreferences) {
+      data.pluginPreferences = getPluginPreferences();
     }
     if (isCategoryEnabled("siteSettings")) {
       data.siteSettings = await getSiteSettings();
@@ -518,8 +633,19 @@ async function onApplyFromCloud() {
     if (isCategoryEnabled("installedPlugins")) {
       await applyPluginsFromCloud(collection);
     }
-    if (isCategoryEnabled("preferences") && data.preferences) {
-      applyPreferences(data.preferences);
+    if (isCategoryEnabled("zoteroPreferences")) {
+      const prefs = pickSavedPreferences(data, "zoteroPreferences", (key) =>
+        ZOTERO_PREF_KEY_SET.has(key),
+      );
+      if (prefs) applyPreferences(prefs);
+    }
+    if (isCategoryEnabled("pluginPreferences")) {
+      const prefs = pickSavedPreferences(
+        data,
+        "pluginPreferences",
+        isPluginPreferenceKey,
+      );
+      if (prefs) applyPreferences(prefs);
     }
     if (isCategoryEnabled("siteSettings") && data.siteSettings) {
       await applySiteSettings(data.siteSettings);

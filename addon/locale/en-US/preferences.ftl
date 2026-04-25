@@ -1,4 +1,4 @@
-pref-description = Synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
+pref-description = Synchronize your Zotero settings, plugin configurations, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
 pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
 pref-btn-sync = 
     .label = Sync to Cloud
@@ -24,8 +24,10 @@ pref-confirm-restart = Some settings require restarting Zotero.
 
     Restart now?
 pref-toast-title = Settings Sync
-pref-cat-preferences =
-    .label = Preferences (Zotero settings and plugin configurations)
+pref-cat-zotero-preferences =
+    .label = Zotero settings
+pref-cat-plugin-preferences =
+    .label = Plugin configurations
 pref-cat-installed-plugins =
     .label = Installed plugins (.xpi)
 pref-cat-citation-styles =

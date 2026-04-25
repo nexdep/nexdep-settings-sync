@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-8-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 8"></a>
+  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-9-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 9"></a>
   <a href="https://github.com/windingwind/zotero-plugin-template"><img src="https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github" alt="Using Zotero Plugin Template"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square" alt="License: AGPL v3"></a>
   <br>
@@ -12,20 +12,21 @@
   <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
 </p>
 
-Synchronize your Zotero settings, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync. No external accounts or services required. Supports English, Simplified Chinese, and Traditional Chinese.
+Synchronize your Zotero settings, plugin configurations, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync. No external accounts or services required. Supports English, Simplified Chinese, and Traditional Chinese.
 
 <p align="center">
-  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/screenshot.webp?updatedAt=1775540160999" alt="Settings Sync Preferences Pane" width="700">
+  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/screenshot.webp?updatedAt=1777108156321" alt="Settings Sync Preferences Pane" width="700">
 </p>
 
 ## What Gets Synced
 
-| Category                   | Details                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Preferences**            | All Zotero settings (General, Sync, Export, Cite, Advanced) and third-party plugin configurations |
-| **Installed Plugins**      | Third-party `.xpi` plugin files                                                                   |
-| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)                                         |
-| **Site-specific Settings** | Per-site Quick Copy export rules                                                                  |
+| Category                   | Details                                                                  |
+| -------------------------- | ------------------------------------------------------------------------ |
+| **Zotero Settings**        | Curated Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
+| **Plugin Configurations**  | Third-party plugin configurations                                        |
+| **Installed Plugins**      | Third-party `.xpi` plugin files                                          |
+| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)                |
+| **Site-specific Settings** | Per-site Quick Copy export rules                                         |
 
 Each category can be individually toggled on or off. All are enabled by default.
 
@@ -92,7 +93,7 @@ Use the checkboxes to choose which categories to include. Unchecked categories a
 
 ## Requirements
 
-- Zotero 8
+- Zotero 7 / 8 / 9
 - Zotero account with sync enabled and "Sync automatically" turned on
 
 ## Important Notes
