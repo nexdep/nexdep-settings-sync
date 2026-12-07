@@ -22,11 +22,23 @@ const DEFAULT_STYLES = [
   "nlm-citation-sequence.csl",
 ];
 
+// Detects values that are absolute file paths on this device. Erring on the
+// side of exclusion is deliberate: skipping a setting is harmless, while
+// applying another device's path can point Zotero at a missing location.
 function isDevicePath(value: any): boolean {
   if (typeof value !== "string") return false;
+  const v = value.trim();
   return (
-    /^[A-Z]:\\/.test(value) ||
-    /^\/(?:Users|home|root|opt|var|tmp)\//.test(value)
+    // Windows drive path, either slash style and any letter case: C:\ d:/
+    /^[A-Za-z]:[\\/]/.test(v) ||
+    // Windows UNC / network share: \\server\share
+    /^\\\\[^\\]/.test(v) ||
+    // Unix absolute path: /mnt/data, /Volumes/Ext, /usr/bin/app
+    /^\/[^/]/.test(v) ||
+    // Home-relative path: ~/Zotero or ~\Zotero
+    /^~[\\/]/.test(v) ||
+    // file: URL
+    /^file:\/\//i.test(v)
   );
 }
 
@@ -326,24 +338,36 @@ async function syncStylesToCloud(collection: Zotero.Collection) {
 async function applyStylesFromCloud(collection: Zotero.Collection) {
   const stylesDir = getStylesDir();
 
-  const localCustom = await getCustomStyles();
-  for (const name of localCustom) {
-    await IOUtils.remove(PathUtils.join(stylesDir, name), {
-      ignoreAbsent: true,
-    });
-  }
-
+  // Copy the cloud styles first, and only then consider removing anything
+  // local, so a failure or an empty cloud copy never loses local styles.
+  const cloudStyles = new Set<string>();
+  let allAvailable = true;
   const itemIDs = collection.getChildItems(true);
   for (const id of itemIDs) {
     const item = Zotero.Items.get(id);
     if (item.isAttachment() && item.attachmentFilename?.endsWith(".csl")) {
+      const name = item.attachmentFilename;
+      cloudStyles.add(name);
       const sourcePath = await item.getFilePathAsync();
       if (sourcePath) {
-        await IOUtils.copy(
-          sourcePath,
-          PathUtils.join(stylesDir, item.attachmentFilename),
-        );
+        await IOUtils.copy(sourcePath, PathUtils.join(stylesDir, name));
+      } else {
+        // File not downloaded on this device (e.g. "download as needed")
+        allAvailable = false;
       }
+    }
+  }
+
+  // Mirror removals only when the cloud copy is known to be complete. An
+  // empty set can mean the other device synced with styles unchecked, and a
+  // missing file means the copy here is partial; keep local styles in both.
+  if (!cloudStyles.size || !allAvailable) return;
+
+  for (const name of await getCustomStyles()) {
+    if (!cloudStyles.has(name)) {
+      await IOUtils.remove(PathUtils.join(stylesDir, name), {
+        ignoreAbsent: true,
+      });
     }
   }
 }
@@ -475,7 +499,8 @@ function migrateLegacyPreferences(data: any) {
 
 function applyPreferences(prefs: PreferenceMap) {
   for (const [key, value] of Object.entries(prefs)) {
-    if (value !== undefined) {
+    // Also filter on apply, so paths saved by older versions are not applied
+    if (value !== undefined && !isDevicePath(value)) {
       try {
         Zotero.Prefs.set(key, value, true);
       } catch {
