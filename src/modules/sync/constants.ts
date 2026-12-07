@@ -1,7 +1,16 @@
-/** Name of the library collection that holds everything this plugin syncs. */
-export const COLLECTION_NAME = "[SettingsSync] DO NOT DELETE";
+/** Title of the library item that holds everything this plugin syncs. */
+export const CONTAINER_TITLE = "[SettingsSync] DO NOT DELETE";
 
-/** Attachment in the collection that holds preferences and site settings. */
+/** Explanation shown in the item's abstract, for a user who comes across it. */
+export const CONTAINER_NOTE =
+  "Created by the Settings Sync plugin. The attached files hold your synced " +
+  "Zotero settings, citation styles and plugins. Deleting this item removes " +
+  "them from every device.";
+
+/** Name of the collection that held the files before the item was used. */
+export const LEGACY_COLLECTION_NAME = CONTAINER_TITLE;
+
+/** Attachment that holds preferences and site settings. */
 export const SETTINGS_FILENAME = "settings.json";
 
 /**

@@ -1,4 +1,4 @@
-/** Reads and writes the settings file kept in the plugin's collection. */
+/** Reads and writes the settings file kept in the plugin's container. */
 
 import { SETTINGS_FILENAME } from "./constants";
 import { SyncError } from "./errors";
@@ -12,13 +12,13 @@ import { ensureLocalPath, findFile, getLocalPath, putFile } from "./store";
 /**
  * The synced settings, downloading the file if needed.
  *
- * @returns `null` if nothing has been synced to this collection yet
+ * @returns `null` if nothing has been synced to this container yet
  * @throws SyncError if the file cannot be obtained or is not valid
  */
 export async function readSettings(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
 ): Promise<SettingsData | null> {
-  const item = findFile(collection, SETTINGS_FILENAME);
+  const item = findFile(container, SETTINGS_FILENAME);
   if (!item) return null;
   const path = await ensureLocalPath(item);
   if (!path) throw new SyncError("pref-error-access");
@@ -33,15 +33,15 @@ export async function readSettings(
  * @throws SyncError if the file is not valid
  */
 export async function readLocalSettings(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
 ): Promise<SettingsData | null> {
-  const item = findFile(collection, SETTINGS_FILENAME);
+  const item = findFile(container, SETTINGS_FILENAME);
   const path = item && (await getLocalPath(item));
   return path ? parseFile(path) : null;
 }
 
 export async function writeSettings(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
   data: SettingsData,
 ): Promise<void> {
   const tempPath = PathUtils.join(
@@ -50,7 +50,7 @@ export async function writeSettings(
   );
   await Zotero.File.putContentsAsync(tempPath, serializeSettings(data));
   try {
-    await putFile(collection, tempPath);
+    await putFile(container, tempPath);
   } finally {
     await IOUtils.remove(tempPath, { ignoreAbsent: true });
   }

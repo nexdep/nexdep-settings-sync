@@ -1,5 +1,5 @@
 pref-description = Synchronize your Zotero settings, plugin configurations, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
-pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) and plugin settings that look like passwords or API keys are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
+pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) and plugin settings that look like passwords or API keys are excluded. A "[SettingsSync] DO NOT DELETE" item will be created in My Library upon first sync.
 pref-btn-sync = 
     .label = Sync to Cloud
 pref-btn-apply = 

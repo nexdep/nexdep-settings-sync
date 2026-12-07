@@ -27,10 +27,10 @@ import {
 } from "./settingsStore";
 import { applySiteSettings, collectSiteSettings } from "./siteSettings";
 import {
-  getCollection,
+  getContainer,
   isUploaded,
-  resolveCollection,
-  resolveOrCreateCollection,
+  resolveContainer,
+  resolveOrCreateContainer,
 } from "./store";
 import { applyStyles, uploadStyles } from "./styles";
 import { isSyncReady, syncLibrary } from "./zoteroSync";
@@ -40,16 +40,16 @@ export { SyncError, isSyncReady };
 /** Saves this device's settings to the library and uploads them. */
 export async function syncToCloud(): Promise<void> {
   // Pull first, so this device builds on what others have already synced
-  // instead of creating a second collection
+  // instead of creating a second container
   await syncLibrary();
 
-  const collection = await resolveOrCreateCollection();
-  await writeSettings(collection, await buildSettings(collection));
-  if (isCategoryEnabled("citationStyles")) await uploadStyles(collection);
-  if (isCategoryEnabled("installedPlugins")) await uploadPlugins(collection);
+  const container = await resolveOrCreateContainer();
+  await writeSettings(container, await buildSettings(container));
+  if (isCategoryEnabled("citationStyles")) await uploadStyles(container);
+  if (isCategoryEnabled("installedPlugins")) await uploadPlugins(container);
 
   await syncLibrary();
-  if (!isUploaded(collection)) {
+  if (!isUploaded(container)) {
     throw new SyncError("pref-error-upload-incomplete");
   }
 }
@@ -58,16 +58,16 @@ export async function syncToCloud(): Promise<void> {
 export async function applyFromCloud(): Promise<void> {
   await syncLibrary();
 
-  const collection = await resolveCollection();
-  if (!collection) throw new SyncError("pref-error-no-data");
-  const settings = await readSettings(collection);
+  const container = await resolveContainer();
+  if (!container) throw new SyncError("pref-error-no-data");
+  const settings = await readSettings(container);
   if (!settings) throw new SyncError("pref-error-no-file");
   const complete = isCompleteSnapshot(settings);
 
   // Plugins go first: installing one registers its default preferences,
   // which the synced configuration then overrides
-  if (isCategoryEnabled("citationStyles")) await applyStyles(collection);
-  if (isCategoryEnabled("installedPlugins")) await applyPlugins(collection);
+  if (isCategoryEnabled("citationStyles")) await applyStyles(container);
+  if (isCategoryEnabled("installedPlugins")) await applyPlugins(container);
   if (isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) {
     applyZoteroPreferences(settings.zoteroPreferences, complete);
   }
@@ -84,8 +84,8 @@ export async function applyFromCloud(): Promise<void> {
  * a date, `"unknown"` if the file carries none, or `"never"`.
  */
 export async function getLastSynced(): Promise<Date | "unknown" | "never"> {
-  const collection = getCollection();
-  const settings = collection && (await readLocalSettings(collection));
+  const container = await getContainer();
+  const settings = container && (await readLocalSettings(container));
   if (!settings) return "never";
   return settings.timestamp ? new Date(settings.timestamp) : "unknown";
 }
@@ -94,10 +94,8 @@ export async function getLastSynced(): Promise<Date | "unknown" | "never"> {
  * The settings to upload: this device's data for the enabled categories, on
  * top of whatever was synced before for the disabled ones.
  */
-async function buildSettings(
-  collection: Zotero.Collection,
-): Promise<SettingsData> {
-  const settings = await readPreviousSettings(collection);
+async function buildSettings(container: Zotero.Item): Promise<SettingsData> {
+  const settings = await readPreviousSettings(container);
   const wasComplete = isCompleteSnapshot(settings);
 
   settings.timestamp = new Date().toISOString();
@@ -121,10 +119,10 @@ async function buildSettings(
 }
 
 async function readPreviousSettings(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
 ): Promise<SettingsData> {
   try {
-    return (await readSettings(collection)) ?? createSettings();
+    return (await readSettings(container)) ?? createSettings();
   } catch (e) {
     // An unreadable file cannot be built on; it is about to be replaced
     ztoolkit.log("Starting from empty settings", e);

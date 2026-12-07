@@ -1,88 +1,136 @@
 /**
- * The library collection that carries synced data between devices, and the
- * file attachments inside it. Everything that touches Zotero's data layer on
+ * The library item that carries synced data between devices, and the file
+ * attachments under it. Everything that touches Zotero's data layer on
  * behalf of this plugin goes through here.
+ *
+ * All files hang under one parent item, the container, which is not in any
+ * collection. That keeps the footprint in the user's library to a single row
+ * in "My Library" and nothing in the collection tree.
  */
 
-import { COLLECTION_NAME } from "./constants";
+import {
+  CONTAINER_NOTE,
+  CONTAINER_TITLE,
+  LEGACY_COLLECTION_NAME,
+} from "./constants";
+
+const CONTAINER_ITEM_TYPE = "document";
 
 /**
- * All live collections with the plugin's name, in an order that is the same
- * on every device. More than one exists when two devices each created the
- * collection before syncing with each other.
+ * All live containers, in an order that is the same on every device. More
+ * than one exists when two devices each created one before syncing with
+ * each other.
  */
-function findCollections(): Zotero.Collection[] {
+async function findContainers(): Promise<Zotero.Item[]> {
+  // Searches leave out items in the trash
+  const search = new Zotero.Search();
+  search.addCondition("libraryID", "is", Zotero.Libraries.userLibraryID);
+  search.addCondition("itemType", "is", CONTAINER_ITEM_TYPE);
+  search.addCondition("title", "is", CONTAINER_TITLE);
+  search.addCondition("noChildren", "true");
+  const items: Zotero.Item[] = await Zotero.Items.getAsync(
+    await search.search(),
+  );
+  return items.sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+
+/** Collections in which earlier versions of the plugin kept the files. */
+function findLegacyCollections(): Zotero.Collection[] {
   // getByLibrary() returns top-level collections and leaves out the trash
-  return Zotero.Collections.getByLibrary(Zotero.Libraries.userLibraryID)
-    .filter((c: Zotero.Collection) => c.name === COLLECTION_NAME)
-    .sort((a: Zotero.Collection, b: Zotero.Collection) =>
-      a.key < b.key ? -1 : 1,
-    );
+  return Zotero.Collections.getByLibrary(Zotero.Libraries.userLibraryID).filter(
+    (c: Zotero.Collection) => c.name === LEGACY_COLLECTION_NAME,
+  );
 }
 
-/** The plugin's collection, without changing anything. */
-export function getCollection(): Zotero.Collection | undefined {
-  return findCollections()[0];
+async function createContainer(): Promise<Zotero.Item> {
+  const item = new Zotero.Item(CONTAINER_ITEM_TYPE);
+  item.libraryID = Zotero.Libraries.userLibraryID;
+  item.setField("title", CONTAINER_TITLE);
+  item.setField("abstractNote", CONTAINER_NOTE);
+  await item.saveTx();
+  return item;
+}
+
+/** The container, without changing anything. */
+export async function getContainer(): Promise<Zotero.Item | undefined> {
+  return (await findContainers())[0];
 }
 
 /**
- * The plugin's collection, after folding any duplicates into it. For a file
- * present in several collections the most recently modified copy wins.
+ * The container, after folding into it any duplicates and any collection
+ * left by an earlier version. For a file present in several places the most
+ * recently modified copy wins. `undefined` if nothing has been synced yet.
  */
-export async function resolveCollection(): Promise<
-  Zotero.Collection | undefined
-> {
-  const [primary, ...duplicates] = findCollections();
+export async function resolveContainer(): Promise<Zotero.Item | undefined> {
+  const [existing, ...duplicates] = await findContainers();
+  const legacyCollections = findLegacyCollections();
+
+  // Data left by an earlier version needs a container to move into
+  const container =
+    existing ??
+    (legacyCollections.length ? await createContainer() : undefined);
+  if (!container) return undefined;
+
   for (const duplicate of duplicates) {
-    for (const item of getFiles(duplicate)) {
-      const existing = findFile(primary, item.attachmentFilename);
-      if (existing && existing.dateModified >= item.dateModified) {
-        await item.eraseTx();
-        continue;
-      }
-      item.setCollections([primary.id]);
-      await item.saveTx();
-      if (existing) await existing.eraseTx();
-    }
+    await adoptFiles(container, getFiles(duplicate));
     await duplicate.eraseTx();
   }
-  return primary;
+  for (const collection of legacyCollections) {
+    await adoptFiles(
+      container,
+      collection.getChildItems().filter(isStoredFile),
+    );
+    await collection.eraseTx();
+  }
+  return container;
 }
 
-export async function resolveOrCreateCollection(): Promise<Zotero.Collection> {
-  const existing = await resolveCollection();
-  if (existing) return existing;
+export async function resolveOrCreateContainer(): Promise<Zotero.Item> {
+  return (await resolveContainer()) ?? createContainer();
+}
 
-  const collection = new Zotero.Collection({
-    libraryID: Zotero.Libraries.userLibraryID,
-    name: COLLECTION_NAME,
-  });
-  await collection.saveTx();
-  return collection;
+/** Moves files under the container, keeping the newer of two same-named. */
+async function adoptFiles(
+  container: Zotero.Item,
+  files: Zotero.Item[],
+): Promise<void> {
+  for (const file of files) {
+    const existing = findFile(container, file.attachmentFilename);
+    if (existing && existing.dateModified >= file.dateModified) {
+      await file.eraseTx();
+      continue;
+    }
+    // A child item cannot be in a collection
+    file.setCollections([]);
+    file.parentID = container.id;
+    await file.saveTx();
+    if (existing) await existing.eraseTx();
+  }
+}
+
+function isStoredFile(item: Zotero.Item): boolean {
+  return item.isStoredFileAttachment();
 }
 
 /**
- * Stored-file attachments in the collection, optionally only those whose
+ * Stored-file attachments under the container, optionally only those whose
  * filename has the given extension. Items in the trash are left out.
  */
 export function getFiles(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
   extension = "",
 ): Zotero.Item[] {
-  return collection
-    .getChildItems()
-    .filter(
-      (item: Zotero.Item) =>
-        item.isStoredFileAttachment() &&
-        item.attachmentFilename.endsWith(extension),
-    );
+  const children: Zotero.Item[] = Zotero.Items.get(container.getAttachments());
+  return children.filter(
+    (item) => isStoredFile(item) && item.attachmentFilename.endsWith(extension),
+  );
 }
 
 export function findFile(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
   filename: string,
 ): Zotero.Item | undefined {
-  return getFiles(collection).find(
+  return getFiles(container).find(
     (item) => item.attachmentFilename === filename,
   );
 }
@@ -110,37 +158,37 @@ export async function ensureLocalPath(
 }
 
 /**
- * Stores a file in the collection under its own filename, replacing any
+ * Stores a file under the container with its own filename, replacing any
  * attachment with that name. The new copy is added before the old one is
- * removed, so a failure never leaves the collection without the file.
+ * removed, so a failure never leaves the container without the file.
  */
 export async function putFile(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
   path: string,
 ): Promise<void> {
   const filename = PathUtils.filename(path);
-  const replaced = getFiles(collection).filter(
+  const replaced = getFiles(container).filter(
     (item) => item.attachmentFilename === filename,
   );
   await Zotero.Attachments.importFromFile({
     file: path,
-    collections: [collection.id],
+    parentItemID: container.id,
   });
   for (const item of replaced) await item.eraseTx();
 }
 
 /**
- * Makes the collection's files with the given extension match a set of local
+ * Makes the container's files with the given extension match a set of local
  * files: uploads new and changed ones, removes those no longer present, and
  * leaves identical ones untouched.
  */
 export async function mirrorFiles(
-  collection: Zotero.Collection,
+  container: Zotero.Item,
   extension: string,
   paths: string[],
 ): Promise<void> {
   const stale = new Map<string, Zotero.Item[]>();
-  for (const item of getFiles(collection, extension)) {
+  for (const item of getFiles(container, extension)) {
     const name = item.attachmentFilename;
     stale.set(name, [...(stale.get(name) ?? []), item]);
   }
@@ -151,7 +199,7 @@ export async function mirrorFiles(
     stale.delete(name);
     for (const item of extras) await item.eraseTx();
     if (current && (await hasSameContent(current, path))) continue;
-    await putFile(collection, path);
+    await putFile(container, path);
   }
 
   for (const items of stale.values()) {
@@ -172,14 +220,14 @@ async function hasSameContent(
 }
 
 /**
- * Whether the collection and every file in it have reached Zotero's servers.
- * Only meaningful right after a sync.
+ * Whether the container and every file under it have reached Zotero's
+ * servers. Only meaningful right after a sync.
  */
-export function isUploaded(collection: Zotero.Collection): boolean {
+export function isUploaded(container: Zotero.Item): boolean {
   const inSync = Zotero.Sync.Storage.Local.SYNC_STATE_IN_SYNC;
   return (
-    collection.synced &&
-    getFiles(collection).every(
+    container.synced &&
+    getFiles(container).every(
       (item) => item.synced && item.attachmentSyncState === inSync,
     )
   );

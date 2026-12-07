@@ -39,33 +39,27 @@ Each category can be individually toggled on or off. All are enabled by default.
 
 ## How It Works
 
-The plugin stores your settings in a dedicated collection (`[SettingsSync] DO NOT DELETE`) in your Zotero library. This collection syncs through Zotero's standard cloud sync, making your settings available on any device.
+The plugin stores your settings as files attached to a single item (`[SettingsSync] DO NOT DELETE`) in My Library. The item syncs through Zotero's standard cloud sync, making your settings available on any device. It is not in any collection, so it adds one row to My Library and nothing to the collection tree.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Your Zotero Library                      │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │  [SettingsSync] DO NOT DELETE                       │    │
-│  │  ├── settings.json (~3 KB)                          │    │
-│  │  ├── custom-style-1.csl                             │    │
-│  │  ├── custom-style-2.csl                             │    │
-│  │  ├── plugin-name@author.xpi                         │    │
-│  │  └── ...                                            │    │
-│  └─────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────┘
-                              ▲
-                              │ Zotero Sync
-                              ▼
-                    ┌─────────────────┐
-                    │  Zotero Cloud   │
-                    └─────────────────┘
-                              ▲
-                              │ Zotero Sync
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                   Another Device                            │
-└─────────────────────────────────────────────────────────────┘
+My Library
+└── [SettingsSync] DO NOT DELETE
+    ├── settings.json (~3 KB)
+    ├── custom-style-1.csl
+    ├── custom-style-2.csl
+    ├── plugin-name@author.xpi
+    └── ...
+          ▲
+          │ Zotero Sync
+          ▼
+    Zotero Cloud
+          ▲
+          │ Zotero Sync
+          ▼
+    Another device
 ```
+
+Earlier versions kept the files in a collection of the same name. The first sync or apply moves them under the item and removes the collection.
 
 ## Installation
 
@@ -107,7 +101,7 @@ Use the checkboxes to choose which categories to include. Unchecked categories a
 ## Important Notes
 
 > **Warning**
-> Do not delete the `[SettingsSync] DO NOT DELETE` collection — it contains your synced data.
+> Do not delete or rename the `[SettingsSync] DO NOT DELETE` item — it contains your synced data, and the plugin finds it by its title.
 
 - Some settings require restarting Zotero to take effect
 - The plugin will prompt you to restart after applying settings
@@ -116,7 +110,7 @@ Use the checkboxes to choose which categories to include. Unchecked categories a
 
 Built with the [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template). This repository is a fork of [gaviiiinnnn/zotero-settings-sync](https://github.com/gaviiiinnnn/zotero-settings-sync).
 
-The sync logic lives in `src/modules/sync/`, one module per concern: `index.ts` holds the two operations, `store.ts` the library collection and its files, and `preferences.ts`, `styles.ts`, `plugins.ts` and `siteSettings.ts` one category each. `src/modules/preferenceScript.ts` is the settings pane.
+The sync logic lives in `src/modules/sync/`, one module per concern: `index.ts` holds the two operations, `store.ts` the library item and its files, and `preferences.ts`, `styles.ts`, `plugins.ts` and `siteSettings.ts` one category each. `src/modules/preferenceScript.ts` is the settings pane.
 
 ```bash
 # Clone the repository

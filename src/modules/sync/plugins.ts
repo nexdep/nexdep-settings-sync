@@ -10,10 +10,8 @@ function getAddonManager() {
   ).AddonManager;
 }
 
-export async function uploadPlugins(
-  collection: Zotero.Collection,
-): Promise<void> {
-  await mirrorFiles(collection, PLUGIN_EXTENSION, await getEnabledPlugins());
+export async function uploadPlugins(container: Zotero.Item): Promise<void> {
+  await mirrorFiles(container, PLUGIN_EXTENSION, await getEnabledPlugins());
 }
 
 /**
@@ -22,10 +20,8 @@ export async function uploadPlugins(
  *
  * @throws SyncError if a synced plugin cannot be downloaded
  */
-export async function applyPlugins(
-  collection: Zotero.Collection,
-): Promise<void> {
-  for (const item of getFiles(collection, PLUGIN_EXTENSION)) {
+export async function applyPlugins(container: Zotero.Item): Promise<void> {
+  for (const item of getFiles(container, PLUGIN_EXTENSION)) {
     const name = item.attachmentFilename;
     const path = await ensureLocalPath(item);
     if (!path) throw new SyncError("pref-error-file-unavailable", { name });

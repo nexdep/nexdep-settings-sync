@@ -29,11 +29,9 @@ const KNOWN_BUNDLED_STYLES = [
 
 let bundledStyles: Set<string> | undefined;
 
-export async function uploadStyles(
-  collection: Zotero.Collection,
-): Promise<void> {
+export async function uploadStyles(container: Zotero.Item): Promise<void> {
   const names = await getCustomStyleNames();
-  await mirrorFiles(collection, STYLE_EXTENSION, names.map(getStylePath));
+  await mirrorFiles(container, STYLE_EXTENSION, names.map(getStylePath));
 }
 
 /**
@@ -44,11 +42,9 @@ export async function uploadStyles(
  *
  * @throws SyncError if a synced style cannot be downloaded
  */
-export async function applyStyles(
-  collection: Zotero.Collection,
-): Promise<void> {
+export async function applyStyles(container: Zotero.Item): Promise<void> {
   const synced = new Map<string, string>();
-  for (const item of getFiles(collection, STYLE_EXTENSION)) {
+  for (const item of getFiles(container, STYLE_EXTENSION)) {
     const name = item.attachmentFilename;
     const path = await ensureLocalPath(item);
     if (!path) throw new SyncError("pref-error-file-unavailable", { name });
