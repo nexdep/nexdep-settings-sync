@@ -114,8 +114,8 @@ The sync logic lives in `src/modules/sync/`, one module per concern: `index.ts` 
 
 ```bash
 # Clone the repository
-git clone https://github.com/nexdep/zotero-plugin-sync.git
-cd zotero-plugin-sync
+git clone https://github.com/nexdep/nexdep-settings-sync.git
+cd nexdep-settings-sync
 
 # Install dependencies
 npm install

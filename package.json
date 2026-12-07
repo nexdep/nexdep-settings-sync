@@ -1,5 +1,5 @@
 {
-  "name": "zotero-plugin-sync",
+  "name": "nexdep-settings-sync",
   "type": "module",
   "version": "1.3.0",
   "description": "Sync Zotero settings, plugin configurations, installed plugins, citation styles, and site-specific settings across devices",
@@ -12,13 +12,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nexdep/zotero-plugin-sync.git"
+    "url": "git+https://github.com/nexdep/nexdep-settings-sync.git"
   },
   "author": "gaviiiinnnn",
   "bugs": {
-    "url": "https://github.com/nexdep/zotero-plugin-sync/issues"
+    "url": "https://github.com/nexdep/nexdep-settings-sync/issues"
   },
-  "homepage": "https://github.com/nexdep/zotero-plugin-sync#readme",
+  "homepage": "https://github.com/nexdep/nexdep-settings-sync#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "zotero-plugin serve",
