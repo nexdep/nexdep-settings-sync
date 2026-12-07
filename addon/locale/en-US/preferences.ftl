@@ -27,13 +27,12 @@ pref-confirm-restart = Some settings require restarting Zotero.
 
     Restart now?
 pref-toast-title = Settings Sync
-pref-cat-zotero-preferences =
-    .label = Zotero settings
-pref-cat-plugin-preferences =
-    .label = Plugin configurations
-pref-cat-installed-plugins =
-    .label = Installed plugins (.xpi)
-pref-cat-citation-styles =
-    .label = Custom citation styles (.csl)
-pref-cat-site-settings =
-    .label = Site-specific export settings
+pref-cat-zotero-preferences = Zotero settings
+pref-cat-citation-styles = Custom citation styles (.csl)
+pref-cat-site-settings = Site-specific export settings
+pref-choice-yes = Yes
+pref-choice-no = No
+pref-plugins-heading = Plugins
+pref-plugins-hint = Each row covers both the plugin file (.xpi) and the plugin's settings. "All plugins" also applies to plugins that are not installed on this device.
+pref-plugins-all = All plugins
+pref-plugins-empty = No other plugins are installed.

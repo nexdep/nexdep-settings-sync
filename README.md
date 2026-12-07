@@ -20,22 +20,21 @@ Synchronize your Zotero settings, plugin configurations, installed plugins, cust
 
 ## What Gets Synced
 
-| Category                   | Details                                                          |
-| -------------------------- | ---------------------------------------------------------------- |
-| **Zotero Settings**        | Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
-| **Plugin Configurations**  | Third-party plugin configurations                                |
-| **Installed Plugins**      | Third-party `.xpi` plugin files (enabled plugins only)           |
-| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)        |
-| **Site-specific Settings** | Per-site Quick Copy export rules                                 |
+| Category                   | Details                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| **Zotero Settings**        | Zotero preferences (General, Sync, Export, Cite, Advanced, etc.)                      |
+| **Plugins**                | Third-party plugins: the `.xpi` file and the plugin's settings (enabled plugins only) |
+| **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)                             |
+| **Site-specific Settings** | Per-site Quick Copy export rules                                                      |
 
-Each category can be individually toggled on or off. All are enabled by default.
+Each category, and each plugin, can be individually set to Yes or No. Everything is set to Yes by default.
 
 ### What's NOT Synced
 
 - **Device-specific file paths** — any file path (e.g., data directory, attachment base directory) is automatically detected and excluded
 - **Zotero Account Credentials** — never included in sync data
 - **Plugin credentials** — plugin settings whose name looks like a password, token or API key are excluded. This is a best-effort check on the setting's name, so review `settings.json` if a plugin stores a secret under an unusual name
-- **Zotero and add-on manager internals** — "Plugin Configurations" only covers third-party plugins, not Zotero's own preferences or per-installation state
+- **Zotero and add-on manager internals** — plugin settings only cover third-party plugins, not Zotero's own preferences or per-installation state
 
 ## How It Works
 
@@ -91,7 +90,9 @@ Applying is conservative about anything it would remove or replace:
 
 ### Selective Sync
 
-Use the checkboxes to choose which categories to include. Unchecked categories are skipped in both directions, data from previous syncs is preserved.
+Choose Yes or No for each category. Plugins are listed at the bottom: "All plugins" sets every plugin at once and also decides for plugins that are not installed on this device, and each plugin has a row of its own that covers both its `.xpi` file and its settings. Anything set to No is skipped in both directions, data from previous syncs is preserved.
+
+Settings are attributed to a plugin through the defaults it declares or, failing that, its name. Settings that cannot be attributed to an installed plugin follow "All plugins".
 
 ## Requirements
 

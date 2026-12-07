@@ -27,13 +27,12 @@ pref-confirm-restart = 部分設定需要重新啟動 Zotero 才能生效。
 
     是否立即重新啟動？
 pref-toast-title = 設定同步
-pref-cat-zotero-preferences =
-    .label = Zotero 設定
-pref-cat-plugin-preferences =
-    .label = 插件配置
-pref-cat-installed-plugins =
-    .label = 已安裝插件（.xpi）
-pref-cat-citation-styles =
-    .label = 自訂引用樣式（.csl）
-pref-cat-site-settings =
-    .label = 網站特定匯出設定
+pref-cat-zotero-preferences = Zotero 設定
+pref-cat-citation-styles = 自訂引用樣式（.csl）
+pref-cat-site-settings = 網站特定匯出設定
+pref-choice-yes = 是
+pref-choice-no = 否
+pref-plugins-heading = 插件
+pref-plugins-hint = 每一列同時包含插件檔案（.xpi）和該插件的設定。「所有插件」也適用於未安裝在此裝置上的插件。
+pref-plugins-all = 所有插件
+pref-plugins-empty = 未安裝其他插件。

@@ -27,28 +27,36 @@ const zoteroScope: PreferenceScope = {
   covers: () => true,
 };
 
-const pluginScope: PreferenceScope = {
-  localKeys: () =>
-    Zotero.Prefs.rootBranch
-      .getChildList("extensions.")
-      .filter(isPluginPreferenceKey),
-  includes: isPluginPreferenceKey,
-  // A snapshot only speaks for the plugins it holds settings for. A plugin
-  // installed on this device alone keeps its configuration.
-  covers: (key, snapshot) => {
-    const namespace = getPreferenceNamespace(key);
-    return Object.keys(snapshot).some(
-      (other) => getPreferenceNamespace(other) === namespace,
-    );
-  },
-};
+/**
+ * The settings of third-party plugins.
+ *
+ * @param isSynced - tells which of them belong to a plugin that is synced
+ */
+function pluginScope(isSynced: (key: string) => boolean): PreferenceScope {
+  const includes = (key: string) => isPluginPreferenceKey(key) && isSynced(key);
+  return {
+    localKeys: () =>
+      Zotero.Prefs.rootBranch.getChildList("extensions.").filter(includes),
+    includes,
+    // A snapshot only speaks for the plugins it holds settings for. A plugin
+    // installed on this device alone keeps its configuration.
+    covers: (key, snapshot) => {
+      const namespace = getPreferenceNamespace(key);
+      return Object.keys(snapshot).some(
+        (other) => getPreferenceNamespace(other) === namespace,
+      );
+    },
+  };
+}
 
 export function collectZoteroPreferences(): PreferenceSnapshot {
   return collect(zoteroScope);
 }
 
-export function collectPluginPreferences(): PreferenceSnapshot {
-  return collect(pluginScope);
+export function collectPluginPreferences(
+  isSynced: (key: string) => boolean,
+): PreferenceSnapshot {
+  return collect(pluginScope(isSynced));
 }
 
 /**
@@ -65,8 +73,9 @@ export function applyZoteroPreferences(
 export function applyPluginPreferences(
   snapshot: PreferenceSnapshot,
   complete: boolean,
+  isSynced: (key: string) => boolean,
 ): void {
-  apply(pluginScope, snapshot, complete);
+  apply(pluginScope(isSynced), snapshot, complete);
 }
 
 function read(key: string): PreferenceValue | undefined {

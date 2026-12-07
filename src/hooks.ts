@@ -1,5 +1,6 @@
 import { initLocale, getString } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
+import { migrateLegacyPluginCategories } from "./modules/sync/categories";
 import { createZToolkit } from "./utils/ztoolkit";
 
 async function onStartup() {
@@ -10,6 +11,7 @@ async function onStartup() {
   ]);
 
   initLocale();
+  migrateLegacyPluginCategories();
   Zotero.PreferencePanes.register({
     pluginID: addon.data.config.addonID,
     src: rootURI + "content/preferences.xhtml",

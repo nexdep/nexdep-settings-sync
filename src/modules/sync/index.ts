@@ -5,10 +5,11 @@
  * user, anything else is unexpected.
  */
 
-import { isCategoryEnabled } from "./categories";
+import { getPluginSelection, isCategoryEnabled } from "./categories";
 import { SETTINGS_VERSION } from "./constants";
 import { SyncError } from "./errors";
-import { applyPlugins, uploadPlugins } from "./plugins";
+import { type PluginFilter, createPluginFilter } from "./pluginSelection";
+import { applyPlugins, getInstalledPlugins, uploadPlugins } from "./plugins";
 import {
   applyPluginPreferences,
   applyZoteroPreferences,
@@ -18,6 +19,7 @@ import {
 import {
   type SettingsData,
   createSettings,
+  filterKeys,
   isCompleteSnapshot,
 } from "./settingsFile";
 import {
@@ -44,9 +46,11 @@ export async function syncToCloud(): Promise<void> {
   await syncLibrary();
 
   const container = await resolveOrCreateContainer();
-  await writeSettings(container, await buildSettings(container));
+  const plugins = await getInstalledPlugins();
+  const filter = createPluginFilter(getPluginSelection(), plugins);
+  await writeSettings(container, await buildSettings(container, filter));
   if (isCategoryEnabled("citationStyles")) await uploadStyles(container);
-  if (isCategoryEnabled("installedPlugins")) await uploadPlugins(container);
+  await uploadPlugins(container, plugins, filter);
 
   await syncLibrary();
   if (!isUploaded(container)) {
@@ -63,16 +67,24 @@ export async function applyFromCloud(): Promise<void> {
   const settings = await readSettings(container);
   if (!settings) throw new SyncError("pref-error-no-file");
   const complete = isCompleteSnapshot(settings);
+  const filter = createPluginFilter(
+    getPluginSelection(),
+    await getInstalledPlugins(),
+  );
 
   // Plugins go first: installing one registers its default preferences,
   // which the synced configuration then overrides
   if (isCategoryEnabled("citationStyles")) await applyStyles(container);
-  if (isCategoryEnabled("installedPlugins")) await applyPlugins(container);
+  await applyPlugins(container, filter);
   if (isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) {
     applyZoteroPreferences(settings.zoteroPreferences, complete);
   }
-  if (isCategoryEnabled("pluginPreferences") && settings.pluginPreferences) {
-    applyPluginPreferences(settings.pluginPreferences, complete);
+  if (settings.pluginPreferences) {
+    applyPluginPreferences(
+      settings.pluginPreferences,
+      complete,
+      filter.includesPreference,
+    );
   }
   if (isCategoryEnabled("siteSettings") && settings.siteSettings) {
     await applySiteSettings(settings.siteSettings);
@@ -91,10 +103,13 @@ export async function getLastSynced(): Promise<Date | "unknown" | "never"> {
 }
 
 /**
- * The settings to upload: this device's data for the enabled categories, on
- * top of whatever was synced before for the disabled ones.
+ * The settings to upload: this device's data for the enabled categories and
+ * the synced plugins, on top of whatever was synced before for the rest.
  */
-async function buildSettings(container: Zotero.Item): Promise<SettingsData> {
+async function buildSettings(
+  container: Zotero.Item,
+  filter: PluginFilter,
+): Promise<SettingsData> {
   const settings = await readPreviousSettings(container);
   const wasComplete = isCompleteSnapshot(settings);
 
@@ -102,19 +117,26 @@ async function buildSettings(container: Zotero.Item): Promise<SettingsData> {
   if (isCategoryEnabled("zoteroPreferences")) {
     settings.zoteroPreferences = collectZoteroPreferences();
   }
-  if (isCategoryEnabled("pluginPreferences")) {
-    settings.pluginPreferences = collectPluginPreferences();
-  }
+  const keptPluginPreferences = filterKeys(
+    settings.pluginPreferences ?? {},
+    (key) => !filter.includesPreference(key),
+  );
+  settings.pluginPreferences = {
+    ...keptPluginPreferences,
+    ...collectPluginPreferences(filter.includesPreference),
+  };
   if (isCategoryEnabled("siteSettings")) {
     settings.siteSettings = await collectSiteSettings();
   }
 
-  // The file is only as complete as its oldest part: a preference map
-  // carried over from an older format must keep being treated as partial
-  const carriesOldMap =
+  // The file is only as complete as its oldest part: preferences carried
+  // over from an older format must keep being treated as partial
+  const carriesOldPreferences =
     (!isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) ||
-    (!isCategoryEnabled("pluginPreferences") && settings.pluginPreferences);
-  if (wasComplete || !carriesOldMap) settings.version = SETTINGS_VERSION;
+    Object.keys(keptPluginPreferences).length > 0;
+  if (wasComplete || !carriesOldPreferences) {
+    settings.version = SETTINGS_VERSION;
+  }
   return settings;
 }
 

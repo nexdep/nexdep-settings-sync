@@ -120,7 +120,8 @@ function readSiteSettings(value: unknown): SiteSetting[] {
   });
 }
 
-function filterKeys(
+/** The part of a snapshot whose keys pass a test. */
+export function filterKeys(
   snapshot: PreferenceSnapshot,
   shouldKeep: (key: string) => boolean,
 ): PreferenceSnapshot {

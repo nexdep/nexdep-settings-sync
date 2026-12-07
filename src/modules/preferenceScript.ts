@@ -2,6 +2,7 @@
 
 import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
+import { ChoiceMatrix } from "./choiceMatrix";
 import {
   SyncError,
   applyFromCloud,
@@ -11,11 +12,24 @@ import {
 } from "./sync";
 import {
   CATEGORY_IDS,
-  isAnyCategoryEnabled,
+  type CategoryId,
+  getPluginSelection,
+  isAnythingSelected,
   isCategoryEnabled,
   setCategoryEnabled,
+  setPluginSelection,
 } from "./sync/categories";
+import {
+  type PluginInfo,
+  type PluginSelection,
+  getUniformChoice,
+  isPluginSelected,
+  selectAllPlugins,
+  selectPlugin,
+} from "./sync/pluginSelection";
+import { getInstalledPlugins } from "./sync/plugins";
 
+const CHOICES_GRID = "prefsync-choices";
 const SYNC_BUTTON = "prefsync-btn-sync";
 const APPLY_BUTTON = "prefsync-btn-apply";
 const STATUS_LABEL = "prefsync-status";
@@ -24,6 +38,12 @@ const LAST_SYNC_LABEL = "prefsync-last-sync";
 const STATUS_REFRESH_MS = 5000;
 const READY_COLOR = "#5cb85c";
 const NOT_READY_COLOR = "#f0ad4e";
+
+const CATEGORY_LABELS: Record<CategoryId, FluentMessageId> = {
+  zoteroPreferences: "pref-cat-zotero-preferences",
+  citationStyles: "pref-cat-citation-styles",
+  siteSettings: "pref-cat-site-settings",
+};
 
 /** An operation started from the pane, and how to present it. */
 interface Action {
@@ -63,7 +83,7 @@ export function registerPrefsScripts(window: Window): void {
 
   bindButton(doc, SYNC_ACTION);
   bindButton(doc, APPLY_ACTION);
-  bindCategoryCheckboxes(doc);
+  void renderChoices(doc);
   updateButtons(doc);
 
   // The timer belongs to the settings window, so it ends with it
@@ -81,23 +101,84 @@ function bindButton(doc: Document, action: Action): void {
     ?.addEventListener("command", () => void runAction(doc, action));
 }
 
-function bindCategoryCheckboxes(doc: Document): void {
+/** Fills the matrix of things to sync: the categories, then the plugins. */
+async function renderChoices(doc: Document): Promise<void> {
+  const grid = doc.getElementById(CHOICES_GRID) as HTMLElement | null;
+  if (!grid) return;
+  const matrix = new ChoiceMatrix(grid, {
+    yes: getString("pref-choice-yes"),
+    no: getString("pref-choice-no"),
+  });
+
   for (const id of CATEGORY_IDS) {
-    const checkbox = doc.getElementById(
-      `prefsync-cat-${id}`,
-    ) as XULCheckboxElement | null;
-    if (!checkbox) continue;
-    checkbox.checked = isCategoryEnabled(id);
-    checkbox.addEventListener("command", () => {
-      setCategoryEnabled(id, checkbox.checked);
-      updateButtons(doc);
+    const row = matrix.addRow({
+      name: `prefsync-cat-${id}`,
+      label: getString(CATEGORY_LABELS[id]),
+      onChange: (value) => {
+        setCategoryEnabled(id, value);
+        updateButtons(doc);
+      },
     });
+    row.setValue(isCategoryEnabled(id));
   }
+
+  try {
+    const plugins = await getInstalledPlugins();
+    // Disabled plugins are never synced, so there is nothing to choose
+    addPluginRows(
+      doc,
+      matrix,
+      plugins.filter((plugin) => plugin.enabled),
+    );
+  } catch (e) {
+    ztoolkit.log(e);
+  }
+}
+
+/** Adds the plugin section: a row for all plugins and one for each. */
+function addPluginRows(
+  doc: Document,
+  matrix: ChoiceMatrix,
+  plugins: PluginInfo[],
+): void {
+  let selection = getPluginSelection();
+  const choose = (next: PluginSelection) => {
+    selection = next;
+    setPluginSelection(next);
+    showSelection();
+    updateButtons(doc);
+  };
+
+  matrix.addHeading(getString("pref-plugins-heading"));
+  matrix.addNote(getString("pref-plugins-hint"));
+  const allRow = matrix.addRow({
+    name: "prefsync-plugins-all",
+    label: getString("pref-plugins-all"),
+    onChange: (value) => choose(selectAllPlugins(value)),
+  });
+  const pluginRows = plugins.map((plugin) =>
+    matrix.addRow({
+      name: `prefsync-plugin-${plugin.id}`,
+      label: plugin.name,
+      indented: true,
+      onChange: (value) => choose(selectPlugin(selection, plugin.id, value)),
+    }),
+  );
+  if (!plugins.length) matrix.addNote(getString("pref-plugins-empty"));
+
+  const showSelection = () => {
+    const ids = plugins.map((plugin) => plugin.id);
+    allRow.setValue(getUniformChoice(selection, ids));
+    pluginRows.forEach((row, i) =>
+      row.setValue(isPluginSelected(selection, ids[i])),
+    );
+  };
+  showSelection();
 }
 
 /** Enables the action buttons when there is something to sync. */
 function updateButtons(doc: Document): void {
-  const disabled = busy || !isAnyCategoryEnabled();
+  const disabled = busy || !isAnythingSelected();
   for (const id of [SYNC_BUTTON, APPLY_BUTTON]) {
     const button = doc.getElementById(id) as XULButtonElement | null;
     if (button) button.disabled = disabled;

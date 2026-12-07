@@ -12,33 +12,16 @@
       style="margin: 0 0 16px 0; color: #888; font-size: 0.9em"
     ></html:p>
 
-    <vbox style="margin: 0 0 12px 0; gap: 4px">
-      <checkbox
-        id="prefsync-cat-zoteroPreferences"
-        data-l10n-id="pref-cat-zotero-preferences"
-        checked="true"
-      />
-      <checkbox
-        id="prefsync-cat-pluginPreferences"
-        data-l10n-id="pref-cat-plugin-preferences"
-        checked="true"
-      />
-      <checkbox
-        id="prefsync-cat-installedPlugins"
-        data-l10n-id="pref-cat-installed-plugins"
-        checked="true"
-      />
-      <checkbox
-        id="prefsync-cat-citationStyles"
-        data-l10n-id="pref-cat-citation-styles"
-        checked="true"
-      />
-      <checkbox
-        id="prefsync-cat-siteSettings"
-        data-l10n-id="pref-cat-site-settings"
-        checked="true"
-      />
-    </vbox>
+    <html:div
+      id="prefsync-choices"
+      style="
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 6px 24px;
+        align-items: center;
+        margin: 0 0 16px 0;
+      "
+    ></html:div>
 
     <hbox style="gap: 12px">
       <button id="prefsync-btn-sync" data-l10n-id="pref-btn-sync" />

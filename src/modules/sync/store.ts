@@ -181,15 +181,20 @@ export async function putFile(
  * Makes the container's files with the given extension match a set of local
  * files: uploads new and changed ones, removes those no longer present, and
  * leaves identical ones untouched.
+ *
+ * @param isOutOfScope - tells, by filename, which files in the container the
+ *   set does not speak for; those are kept even though they are not in it
  */
 export async function mirrorFiles(
   container: Zotero.Item,
   extension: string,
   paths: string[],
+  isOutOfScope: (filename: string) => boolean = () => false,
 ): Promise<void> {
   const stale = new Map<string, Zotero.Item[]>();
   for (const item of getFiles(container, extension)) {
     const name = item.attachmentFilename;
+    if (isOutOfScope(name)) continue;
     stale.set(name, [...(stale.get(name) ?? []), item]);
   }
 
