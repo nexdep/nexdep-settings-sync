@@ -10,7 +10,6 @@ class Addon {
     initialized?: boolean;
     ztoolkit: ZToolkit;
     locale?: { current: any };
-    prefs?: { window: Window };
   };
   public hooks: typeof hooks;
   public api: object;

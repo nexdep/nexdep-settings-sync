@@ -24,7 +24,7 @@ Synchronize your Zotero settings, plugin configurations, installed plugins, cust
 | -------------------------- | ---------------------------------------------------------------- |
 | **Zotero Settings**        | Zotero preferences (General, Sync, Export, Cite, Advanced, etc.) |
 | **Plugin Configurations**  | Third-party plugin configurations                                |
-| **Installed Plugins**      | Third-party `.xpi` plugin files                                  |
+| **Installed Plugins**      | Third-party `.xpi` plugin files (enabled plugins only)           |
 | **Citation Styles**        | Custom `.csl` files (built-in Zotero styles are excluded)        |
 | **Site-specific Settings** | Per-site Quick Copy export rules                                 |
 
@@ -34,6 +34,8 @@ Each category can be individually toggled on or off. All are enabled by default.
 
 - **Device-specific file paths** — any file path (e.g., data directory, attachment base directory) is automatically detected and excluded
 - **Zotero Account Credentials** — never included in sync data
+- **Plugin credentials** — plugin settings whose name looks like a password, token or API key are excluded. This is a best-effort check on the setting's name, so review `settings.json` if a plugin stores a secret under an unusual name
+- **Zotero and add-on manager internals** — "Plugin Configurations" only covers third-party plugins, not Zotero's own preferences or per-installation state
 
 ## How It Works
 
@@ -87,6 +89,12 @@ Click **"Sync to Cloud"** to save your current settings to Zotero's cloud.
 
 On another device, click **"Apply from Cloud"** to restore settings. Restart Zotero when prompted.
 
+Applying is conservative about anything it would remove or replace:
+
+- Plugins are installed or updated, never downgraded or removed
+- Custom citation styles missing from the cloud are removed only when the cloud holds at least one style and all of them could be downloaded
+- A setting you reset on the source device is reset here too, but settings of plugins that exist only on this device are left alone
+
 ### Selective Sync
 
 Use the checkboxes to choose which categories to include. Unchecked categories are skipped in both directions, data from previous syncs is preserved.
@@ -106,12 +114,14 @@ Use the checkboxes to choose which categories to include. Unchecked categories a
 
 ## Development
 
-Built with the [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template).
+Built with the [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template). This repository is a fork of [gaviiiinnnn/zotero-settings-sync](https://github.com/gaviiiinnnn/zotero-settings-sync).
+
+The sync logic lives in `src/modules/sync/`, one module per concern: `index.ts` holds the two operations, `store.ts` the library collection and its files, and `preferences.ts`, `styles.ts`, `plugins.ts` and `siteSettings.ts` one category each. `src/modules/preferenceScript.ts` is the settings pane.
 
 ```bash
 # Clone the repository
-git clone https://github.com/gaviiiinnnn/zotero-settings-sync.git
-cd zotero-settings-sync
+git clone https://github.com/nexdep/zotero-plugin-sync.git
+cd zotero-plugin-sync
 
 # Install dependencies
 npm install

@@ -1,5 +1,5 @@
 pref-description = 使用 Zotero 内置同步功能，在多台设备间同步您的 Zotero 设置、插件配置、已安装插件、自定义引用样式和网站特定设置。
-pref-note = 注意：设备特定的路径（数据存储位置、已链接附件的根目录）不会被同步。首次同步时将在您的文库中创建「[SettingsSync] DO NOT DELETE」分类。
+pref-note = 注意：设备特定的路径（数据存储位置、已链接附件的根目录）以及疑似密码或 API 密钥的插件设置不会被同步。首次同步时将在您的文库中创建「[SettingsSync] DO NOT DELETE」分类。
 pref-btn-sync = 
     .label = 同步到云端
 pref-btn-apply = 
@@ -19,6 +19,9 @@ pref-error-no-data = 未找到设置数据，请先从其他设备同步。
 pref-error-no-file = 未找到设置文件，请先从其他设备同步。
 pref-error-access = 无法访问设置文件，请重试。
 pref-error-format = 设置数据格式无效。
+pref-error-zotero-sync = Zotero 同步未完成。请检查网络连接和工具栏中的同步错误图标，然后重试。
+pref-error-upload-incomplete = 部分文件未能上传。请确认已为「我的文库」启用文件同步，且 Zotero 存储空间充足，然后重试。
+pref-error-file-unavailable = 无法从 Zotero 存储下载「{ $name }」。请在文件同步完成后重试。
 pref-alert-not-ready = 请先登录 Zotero 并在「同步」面板中启用「自动同步」。
 pref-confirm-restart = 部分设置需要重启 Zotero 才能生效。
 

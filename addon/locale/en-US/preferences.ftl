@@ -1,5 +1,5 @@
 pref-description = Synchronize your Zotero settings, plugin configurations, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync infrastructure.
-pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
+pref-note = Note: Device-specific paths (Data Directory, Linked Attachment Base Directory) and plugin settings that look like passwords or API keys are excluded. A "[SettingsSync] DO NOT DELETE" collection will be created in your library upon first sync.
 pref-btn-sync = 
     .label = Sync to Cloud
 pref-btn-apply = 
@@ -19,6 +19,9 @@ pref-error-no-data = No setting data found. Sync from another device first.
 pref-error-no-file = No setting file found. Sync from another device first.
 pref-error-access = Could not access setting file. Try again.
 pref-error-format = Invalid setting data format.
+pref-error-zotero-sync = Zotero sync did not complete. Check your connection and the sync error icon in the toolbar, then try again.
+pref-error-upload-incomplete = Some files were not uploaded. Check that file syncing is enabled for My Library and that you have free Zotero storage, then try again.
+pref-error-file-unavailable = Could not download "{ $name }" from Zotero storage. Try again once file syncing has finished.
 pref-alert-not-ready = Please log in to Zotero and enable "Sync automatically" in the Sync pane first.
 pref-confirm-restart = Some settings require restarting Zotero.
 
