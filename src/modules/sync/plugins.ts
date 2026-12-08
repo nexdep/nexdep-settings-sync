@@ -103,18 +103,16 @@ export interface PluginFileStatus {
 }
 
 /**
- * Compares the files of the synced plugins, here and in the cloud. A cloud
- * file is never downloaded for this: its version is only read if it is
- * already on this device, and its recorded hash stands in otherwise.
+ * Compares plugin files here and in the cloud, whether or not the user syncs
+ * them. A cloud file is never downloaded for this: its version is only read
+ * if it is already on this device, and its recorded hash stands in otherwise.
  */
 export async function comparePlugins(
   container: Zotero.Item,
   plugins: InstalledPlugin[],
-  filter: PluginFilter,
 ): Promise<PluginFileStatus[]> {
   const local = new Map<string, PluginFile>();
   for (const plugin of plugins) {
-    if (!filter.includesPlugin(plugin.id)) continue;
     local.set(plugin.id, {
       hash: await hashFile(plugin.path),
       version: plugin.version || null,
@@ -124,7 +122,6 @@ export async function comparePlugins(
   const cloud = new Map<string, PluginFile>();
   for (const item of getFiles(container, PLUGIN_EXTENSION)) {
     const id = getPluginId(item.attachmentFilename);
-    if (!filter.includesPlugin(id)) continue;
     const path = await getLocalPath(item);
     cloud.set(id, {
       hash: await getStoredHash(item),

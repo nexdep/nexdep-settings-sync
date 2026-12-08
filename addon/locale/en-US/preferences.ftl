@@ -62,3 +62,5 @@ pref-diff-cloud-only = Only in the cloud: { $items }
 pref-diff-changed = Different: { $items }
 pref-diff-unreadable = Not checked: { $items }
 pref-diff-error = Could not compare: { $error }
+pref-diff-excluded = (not synced)
+pref-diff-excluded-hint = Set to "No": this is not synced, so a difference here has no effect.

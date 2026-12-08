@@ -56,3 +56,5 @@ pref-diff-cloud-only = 僅在雲端：{ $items }
 pref-diff-changed = 不同：{ $items }
 pref-diff-unreadable = 未檢查：{ $items }
 pref-diff-error = 無法比較：{ $error }
+pref-diff-excluded = （不同步）
+pref-diff-excluded-hint = 已設為「否」：此項不會同步，此處的差異不會產生影響。

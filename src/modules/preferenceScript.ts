@@ -46,6 +46,8 @@ const LAST_SYNC_LABEL = "prefsync-last-sync";
 const COMPARE_BUTTON = "prefsync-btn-compare";
 const DIFF_LIST = "prefsync-diff";
 const DIFFERS_COLOR = "#d9534f";
+/** Entries the user does not sync, shown for information only. */
+const EXCLUDED_COLOR = "#888";
 
 const PLUGIN_FILE_LABELS: Partial<Record<PluginFileState, FluentMessageId>> = {
   "cloud-newer": "pref-diff-plugin-cloud-newer",
@@ -338,31 +340,34 @@ async function refreshDiff(doc: Document, refresh = false): Promise<void> {
   if (!list) return;
   list.replaceChildren();
   if (!status) {
-    addDiffLine(
-      list,
-      describeError(error, "pref-diff-error"),
-      "",
-      DIFFERS_COLOR,
-    );
+    addDiffLine(list, {
+      label: describeError(error, "pref-diff-error"),
+      state: "",
+      color: DIFFERS_COLOR,
+    });
     return;
   }
 
   addDiffHeading(list, getString("pref-diff-heading"));
-  for (const id of CATEGORY_IDS) {
-    const category = status.categories[id];
-    if (category.state === "off") continue;
-    addCategoryLine(list, getString(CATEGORY_LABELS[id]), category);
+  // Kinds the user does not sync go last
+  const ids = [...CATEGORY_IDS].sort(
+    (a, b) =>
+      Number(status.categories[b].synced) - Number(status.categories[a].synced),
+  );
+  for (const id of ids) {
+    addCategoryLine(
+      list,
+      getString(CATEGORY_LABELS[id]),
+      status.categories[id],
+    );
   }
   for (const plugin of status.plugins) addPluginLine(list, plugin);
-  if (status.otherPluginPreferences.length) {
+  const other = status.otherPluginPreferences;
+  if (other.keys.length) {
     addCategoryLine(list, getString("pref-diff-other-plugins"), {
       state: "differs",
-      diff: {
-        localOnly: [],
-        cloudOnly: [],
-        changed: status.otherPluginPreferences,
-        unknown: [],
-      },
+      diff: { localOnly: [], cloudOnly: [], changed: other.keys, unknown: [] },
+      synced: other.synced,
     });
   }
 }
@@ -370,7 +375,7 @@ async function refreshDiff(doc: Document, refresh = false): Promise<void> {
 function addCategoryLine(
   list: HTMLElement,
   label: string,
-  { state, diff }: CategoryStatus,
+  { state, diff, synced }: CategoryStatus,
 ): void {
   const count = diff ? countDifferences(diff) : 0;
   const text =
@@ -383,13 +388,14 @@ function addCategoryLine(
               ? "pref-diff-not-synced"
               : "pref-diff-unknown",
         );
-  addDiffLine(
-    list,
+  addDiffLine(list, {
     label,
-    text,
-    state === "differs" ? DIFFERS_COLOR : state === "same" ? READY_COLOR : "",
-    diff && describeDifference(diff),
-  );
+    state: text,
+    color:
+      state === "differs" ? DIFFERS_COLOR : state === "same" ? READY_COLOR : "",
+    details: diff && describeDifference(diff),
+    synced,
+  });
 }
 
 function addPluginLine(list: HTMLElement, plugin: PluginStatus): void {
@@ -405,17 +411,17 @@ function addPluginLine(list: HTMLElement, plugin: PluginStatus): void {
   }
   const same = !parts.length;
   const onlyUnknown = plugin.file === "unknown" && !plugin.preferences.length;
-  addDiffLine(
-    list,
-    plugin.name,
-    same ? getString("pref-diff-same") : parts.join(" · "),
-    same ? READY_COLOR : onlyUnknown ? "" : DIFFERS_COLOR,
-    plugin.preferences.length
+  addDiffLine(list, {
+    label: plugin.name,
+    state: same ? getString("pref-diff-same") : parts.join(" · "),
+    color: same ? READY_COLOR : onlyUnknown ? "" : DIFFERS_COLOR,
+    details: plugin.preferences.length
       ? getString("pref-diff-changed", {
           args: { items: plugin.preferences.join(", ") },
         })
       : undefined,
-  );
+    synced: plugin.synced,
+  });
 }
 
 /** The keys or files that differ, one kind per line, for a tooltip. */
@@ -440,18 +446,35 @@ function addDiffHeading(list: HTMLElement, text: string): void {
   heading.style.fontWeight = "bold";
 }
 
+interface DiffLine {
+  label: string;
+  state: string;
+  color: string;
+  /** The keys or files that differ, shown on hover. */
+  details?: string;
+  /** `false` for an entry set to No: it is greyed out. */
+  synced?: boolean;
+}
+
 function addDiffLine(
   list: HTMLElement,
-  label: string,
-  state: string,
-  color: string,
-  details?: string,
+  { label, state, color, details, synced = true }: DiffLine,
 ): void {
   const name = createHTML(list, "span");
   name.textContent = label;
   const value = createHTML(list, "span");
   value.textContent = state;
   if (color) value.style.color = color;
+  if (!synced) {
+    value.textContent = `${state} ${getString("pref-diff-excluded")}`;
+    for (const element of [name, value]) {
+      element.style.color = EXCLUDED_COLOR;
+      element.style.opacity = "0.7";
+    }
+    details = [getString("pref-diff-excluded-hint"), details]
+      .filter(Boolean)
+      .join("\n");
+  }
   if (details) {
     name.title = details;
     value.title = details;

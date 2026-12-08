@@ -21,6 +21,8 @@ export type FluentMessageId =
   | 'pref-diff-cloud-only'
   | 'pref-diff-differs'
   | 'pref-diff-error'
+  | 'pref-diff-excluded'
+  | 'pref-diff-excluded-hint'
   | 'pref-diff-heading'
   | 'pref-diff-local-only'
   | 'pref-diff-not-synced'
