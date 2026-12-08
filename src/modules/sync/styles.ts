@@ -1,8 +1,15 @@
 /** Syncs the user's custom citation styles (.csl files). */
 
+import { type Difference, compareFiles } from "./compare";
 import { STYLE_EXTENSION } from "./constants";
 import { SyncError } from "./errors";
-import { ensureLocalPath, getFiles, mirrorFiles } from "./store";
+import {
+  ensureLocalPath,
+  getFiles,
+  getStoredHash,
+  hashFile,
+  mirrorFiles,
+} from "./store";
 
 /**
  * Styles Zotero has shipped with. Used when the running application's own
@@ -60,6 +67,27 @@ export async function applyStyles(container: Zotero.Item): Promise<void> {
       await IOUtils.remove(getStylePath(name), { ignoreAbsent: true });
     }
   }
+}
+
+/**
+ * How the custom styles here differ from the synced ones, by filename.
+ * `undefined` when no style has been synced: applying would change nothing.
+ */
+export async function compareStyles(
+  container: Zotero.Item,
+): Promise<Difference | undefined> {
+  const synced = getFiles(container, STYLE_EXTENSION);
+  if (!synced.length) return undefined;
+
+  const cloud = new Map<string, string | null>();
+  for (const item of synced) {
+    cloud.set(item.attachmentFilename, await getStoredHash(item));
+  }
+  const local = new Map<string, string>();
+  for (const name of await getCustomStyleNames()) {
+    local.set(name, await hashFile(getStylePath(name)));
+  }
+  return compareFiles(local, cloud);
 }
 
 function getStylePath(name: string): string {

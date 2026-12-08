@@ -36,3 +36,29 @@ pref-plugins-heading = Plugins
 pref-plugins-hint = Each row covers both the plugin file (.xpi) and the plugin's settings. "All plugins" also applies to plugins that are not installed on this device.
 pref-plugins-all = All plugins
 pref-plugins-empty = No other plugins are installed.
+pref-btn-compare = 
+    .label = Compare with Cloud
+pref-comparing = Comparing...
+pref-diff-heading = Compared with the cloud
+pref-diff-same = In sync
+pref-diff-differs = { $count ->
+    [one] 1 difference
+   *[other] { $count } differences
+}
+pref-diff-not-synced = Not synced yet
+pref-diff-unknown = Not checked: click "Compare with Cloud"
+pref-diff-plugin-cloud-newer = Cloud has a newer version
+pref-diff-plugin-local-newer = This device has a newer version
+pref-diff-plugin-differs = Plugin file differs
+pref-diff-plugin-local-only = Only on this device
+pref-diff-plugin-cloud-only = Only in the cloud
+pref-diff-plugin-settings = { $count ->
+    [one] 1 setting differs
+   *[other] { $count } settings differ
+}
+pref-diff-other-plugins = Settings of plugins not installed here
+pref-diff-local-only = Only on this device: { $items }
+pref-diff-cloud-only = Only in the cloud: { $items }
+pref-diff-changed = Different: { $items }
+pref-diff-unreadable = Not checked: { $items }
+pref-diff-error = Could not compare: { $error }

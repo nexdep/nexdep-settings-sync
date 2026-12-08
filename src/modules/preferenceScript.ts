@@ -4,12 +4,21 @@ import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
 import { ChoiceMatrix } from "./choiceMatrix";
 import {
+  type CategoryStatus,
+  type PluginStatus,
+  type SyncStatus,
   SyncError,
   applyFromCloud,
   getLastSynced,
+  getSyncStatus,
   isSyncReady,
   syncToCloud,
 } from "./sync";
+import {
+  type Difference,
+  type PluginFileState,
+  countDifferences,
+} from "./sync/compare";
 import {
   CATEGORY_IDS,
   type CategoryId,
@@ -34,6 +43,18 @@ const SYNC_BUTTON = "prefsync-btn-sync";
 const APPLY_BUTTON = "prefsync-btn-apply";
 const STATUS_LABEL = "prefsync-status";
 const LAST_SYNC_LABEL = "prefsync-last-sync";
+const COMPARE_BUTTON = "prefsync-btn-compare";
+const DIFF_LIST = "prefsync-diff";
+const DIFFERS_COLOR = "#d9534f";
+
+const PLUGIN_FILE_LABELS: Partial<Record<PluginFileState, FluentMessageId>> = {
+  "cloud-newer": "pref-diff-plugin-cloud-newer",
+  "local-newer": "pref-diff-plugin-local-newer",
+  differs: "pref-diff-plugin-differs",
+  "local-only": "pref-diff-plugin-local-only",
+  "cloud-only": "pref-diff-plugin-cloud-only",
+  unknown: "pref-diff-unknown",
+};
 
 const STATUS_REFRESH_MS = 5000;
 const READY_COLOR = "#5cb85c";
@@ -83,7 +104,11 @@ export function registerPrefsScripts(window: Window): void {
 
   bindButton(doc, SYNC_ACTION);
   bindButton(doc, APPLY_ACTION);
+  doc
+    .getElementById(COMPARE_BUTTON)
+    ?.addEventListener("command", () => void compareWithCloud(doc));
   void renderChoices(doc);
+  void refreshDiff(doc);
   updateButtons(doc);
 
   // The timer belongs to the settings window, so it ends with it
@@ -117,6 +142,7 @@ async function renderChoices(doc: Document): Promise<void> {
       onChange: (value) => {
         setCategoryEnabled(id, value);
         updateButtons(doc);
+        void refreshDiff(doc);
       },
     });
     row.setValue(isCategoryEnabled(id));
@@ -147,6 +173,7 @@ function addPluginRows(
     setPluginSelection(next);
     showSelection();
     updateButtons(doc);
+    void refreshDiff(doc);
   };
 
   matrix.addHeading(getString("pref-plugins-heading"));
@@ -179,7 +206,7 @@ function addPluginRows(
 /** Enables the action buttons when there is something to sync. */
 function updateButtons(doc: Document): void {
   const disabled = busy || !isAnythingSelected();
-  for (const id of [SYNC_BUTTON, APPLY_BUTTON]) {
+  for (const id of [SYNC_BUTTON, APPLY_BUTTON, COMPARE_BUTTON]) {
     const button = doc.getElementById(id) as XULButtonElement | null;
     if (button) button.disabled = disabled;
   }
@@ -211,6 +238,7 @@ async function runAction(doc: Document, action: Action): Promise<void> {
     busy = false;
     updateButtons(doc);
     void refreshStatus(doc);
+    void refreshDiff(doc);
   }
 
   if (
@@ -265,4 +293,177 @@ function describeLastSynced(lastSynced: Date | "unknown" | "never"): string {
   return getString("pref-last-synced", {
     args: { time: lastSynced.toLocaleString() },
   });
+}
+
+/**
+ * Compares with the cloud after fetching its latest state. Slower than
+ * `refreshDiff`, which only looks at what is already on this device.
+ */
+async function compareWithCloud(doc: Document): Promise<void> {
+  if (!(await isSyncReady())) {
+    doc.defaultView?.alert(getString("pref-alert-not-ready"));
+    return;
+  }
+  const button = doc.getElementById(COMPARE_BUTTON);
+  const idleLabel = button?.getAttribute("label") ?? "";
+  button?.setAttribute("label", getString("pref-comparing"));
+  busy = true;
+  updateButtons(doc);
+  try {
+    await refreshDiff(doc, true);
+  } finally {
+    button?.setAttribute("label", idleLabel);
+    busy = false;
+    updateButtons(doc);
+  }
+}
+
+/** Requests in flight; only the latest one may update the list. */
+let diffRequest = 0;
+
+/** Shows, for each kind of data, how this device differs from the cloud. */
+async function refreshDiff(doc: Document, refresh = false): Promise<void> {
+  const request = ++diffRequest;
+  let status: SyncStatus | undefined;
+  let error: unknown;
+  try {
+    status = await getSyncStatus({ refresh });
+  } catch (e) {
+    ztoolkit.log(e);
+    error = e;
+  }
+  if (request !== diffRequest) return;
+
+  const list = doc.getElementById(DIFF_LIST) as HTMLElement | null;
+  if (!list) return;
+  list.replaceChildren();
+  if (!status) {
+    addDiffLine(
+      list,
+      describeError(error, "pref-diff-error"),
+      "",
+      DIFFERS_COLOR,
+    );
+    return;
+  }
+
+  addDiffHeading(list, getString("pref-diff-heading"));
+  for (const id of CATEGORY_IDS) {
+    const category = status.categories[id];
+    if (category.state === "off") continue;
+    addCategoryLine(list, getString(CATEGORY_LABELS[id]), category);
+  }
+  for (const plugin of status.plugins) addPluginLine(list, plugin);
+  if (status.otherPluginPreferences.length) {
+    addCategoryLine(list, getString("pref-diff-other-plugins"), {
+      state: "differs",
+      diff: {
+        localOnly: [],
+        cloudOnly: [],
+        changed: status.otherPluginPreferences,
+        unknown: [],
+      },
+    });
+  }
+}
+
+function addCategoryLine(
+  list: HTMLElement,
+  label: string,
+  { state, diff }: CategoryStatus,
+): void {
+  const count = diff ? countDifferences(diff) : 0;
+  const text =
+    state === "differs"
+      ? getString("pref-diff-differs", { args: { count } })
+      : getString(
+          state === "same"
+            ? "pref-diff-same"
+            : state === "not-synced"
+              ? "pref-diff-not-synced"
+              : "pref-diff-unknown",
+        );
+  addDiffLine(
+    list,
+    label,
+    text,
+    state === "differs" ? DIFFERS_COLOR : state === "same" ? READY_COLOR : "",
+    diff && describeDifference(diff),
+  );
+}
+
+function addPluginLine(list: HTMLElement, plugin: PluginStatus): void {
+  const parts: string[] = [];
+  const fileLabel = PLUGIN_FILE_LABELS[plugin.file];
+  if (fileLabel) parts.push(getString(fileLabel));
+  if (plugin.preferences.length) {
+    parts.push(
+      getString("pref-diff-plugin-settings", {
+        args: { count: plugin.preferences.length },
+      }),
+    );
+  }
+  const same = !parts.length;
+  const onlyUnknown = plugin.file === "unknown" && !plugin.preferences.length;
+  addDiffLine(
+    list,
+    plugin.name,
+    same ? getString("pref-diff-same") : parts.join(" · "),
+    same ? READY_COLOR : onlyUnknown ? "" : DIFFERS_COLOR,
+    plugin.preferences.length
+      ? getString("pref-diff-changed", {
+          args: { items: plugin.preferences.join(", ") },
+        })
+      : undefined,
+  );
+}
+
+/** The keys or files that differ, one kind per line, for a tooltip. */
+function describeDifference(diff: Difference): string | undefined {
+  const lines: [FluentMessageId, string[]][] = [
+    ["pref-diff-changed", diff.changed],
+    ["pref-diff-cloud-only", diff.cloudOnly],
+    ["pref-diff-local-only", diff.localOnly],
+    ["pref-diff-unreadable", diff.unknown],
+  ];
+  const text = lines
+    .filter(([, items]) => items.length)
+    .map(([id, items]) => getString(id, { args: { items: items.join(", ") } }))
+    .join("\n");
+  return text || undefined;
+}
+
+function addDiffHeading(list: HTMLElement, text: string): void {
+  const heading = createHTML(list, "div");
+  heading.textContent = text;
+  heading.style.gridColumn = "1 / -1";
+  heading.style.fontWeight = "bold";
+}
+
+function addDiffLine(
+  list: HTMLElement,
+  label: string,
+  state: string,
+  color: string,
+  details?: string,
+): void {
+  const name = createHTML(list, "span");
+  name.textContent = label;
+  const value = createHTML(list, "span");
+  value.textContent = state;
+  if (color) value.style.color = color;
+  if (details) {
+    name.title = details;
+    value.title = details;
+    value.style.cursor = "help";
+  }
+}
+
+function createHTML(parent: HTMLElement, tag: string): HTMLElement {
+  const element = parent.ownerDocument!.createElementNS(
+    "http://www.w3.org/1999/xhtml",
+    tag,
+  ) as HTMLElement;
+  parent.append(element);
+  return element;
 }

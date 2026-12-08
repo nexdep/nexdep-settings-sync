@@ -1,5 +1,6 @@
 /** Reads preferences into a snapshot and applies a snapshot to this device. */
 
+import { type Difference, compareSnapshots } from "./compare";
 import { isDevicePath } from "./devicePath";
 import {
   ZOTERO_PREF_KEYS,
@@ -76,6 +77,41 @@ export function applyPluginPreferences(
   isSynced: (key: string) => boolean,
 ): void {
   apply(pluginScope(isSynced), snapshot, complete);
+}
+
+/**
+ * How this device's Zotero preferences differ from a synced snapshot, under
+ * the rules by which `applyZoteroPreferences` would apply it.
+ */
+export function compareZoteroPreferences(
+  snapshot: PreferenceSnapshot,
+  complete: boolean,
+): Difference {
+  return compare(zoteroScope, snapshot, complete);
+}
+
+export function comparePluginPreferences(
+  snapshot: PreferenceSnapshot,
+  complete: boolean,
+  isSynced: (key: string) => boolean,
+): Difference {
+  return compare(pluginScope(isSynced), snapshot, complete);
+}
+
+function compare(
+  scope: PreferenceScope,
+  snapshot: PreferenceSnapshot,
+  complete: boolean,
+): Difference {
+  const inScope = Object.fromEntries(
+    Object.entries(snapshot).filter(([key]) => scope.includes(key)),
+  );
+  // Mirrors `resetMissing`: only a preference the user changed is reset
+  const wouldReset = (key: string) =>
+    complete &&
+    Zotero.Prefs.rootBranch.prefHasUserValue(key) &&
+    scope.covers(key, inScope);
+  return compareSnapshots(collect(scope), inScope, wouldReset);
 }
 
 function read(key: string): PreferenceValue | undefined {

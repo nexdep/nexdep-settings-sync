@@ -26,6 +26,7 @@
     <hbox style="gap: 12px">
       <button id="prefsync-btn-sync" data-l10n-id="pref-btn-sync" />
       <button id="prefsync-btn-apply" data-l10n-id="pref-btn-apply" />
+      <button id="prefsync-btn-compare" data-l10n-id="pref-btn-compare" />
     </hbox>
 
     <html:p id="prefsync-status" style="margin: 16px 0 0 0"></html:p>
@@ -33,5 +34,15 @@
       id="prefsync-last-sync"
       style="margin: 4px 0 0 0; color: #888; font-size: 0.9em"
     ></html:p>
+
+    <html:div
+      id="prefsync-diff"
+      style="
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 24px;
+        margin: 16px 0 0 0;
+      "
+    ></html:div>
   </groupbox>
 </vbox>

@@ -216,12 +216,29 @@ async function hasSameContent(
   item: Zotero.Item,
   path: string,
 ): Promise<boolean> {
-  // The hash recorded at the last sync stands in for a file that has not
-  // been downloaded to this device
-  const stored = (await item.attachmentHash) || item.attachmentSyncedHash;
-  return (
-    !!stored && stored === (await Zotero.Utilities.Internal.md5Async(path))
-  );
+  const stored = await getStoredHash(item);
+  return !!stored && stored === (await hashFile(path));
+}
+
+/** MD5 of a file on this device, in lowercase hex. */
+export async function hashFile(path: string): Promise<string> {
+  return String(await Zotero.Utilities.Internal.md5Async(path)).toLowerCase();
+}
+
+/**
+ * MD5 of an attachment's file, without downloading it: the file's own hash
+ * if it is on this device, else the hash recorded at the last sync. `null`
+ * if neither is known.
+ */
+export async function getStoredHash(item: Zotero.Item): Promise<string | null> {
+  let hash: string | false | undefined;
+  try {
+    hash = await item.attachmentHash;
+  } catch {
+    // The file is missing or unreadable here
+  }
+  hash ||= item.attachmentSyncedHash;
+  return hash ? hash.toLowerCase() : null;
 }
 
 /**

@@ -5,17 +5,40 @@
  * user, anything else is unexpected.
  */
 
-import { getPluginSelection, isCategoryEnabled } from "./categories";
-import { SETTINGS_VERSION } from "./constants";
+import {
+  type CategoryId,
+  getPluginSelection,
+  isCategoryEnabled,
+} from "./categories";
+import {
+  type Difference,
+  type PluginFileState,
+  compareSiteSettings,
+  emptyDifference,
+  isSame,
+} from "./compare";
+import { SETTINGS_FILENAME, SETTINGS_VERSION } from "./constants";
 import { SyncError } from "./errors";
-import { type PluginFilter, createPluginFilter } from "./pluginSelection";
-import { applyPlugins, getInstalledPlugins, uploadPlugins } from "./plugins";
+import {
+  type PluginFilter,
+  createPluginFilter,
+  findOwner,
+} from "./pluginSelection";
+import {
+  applyPlugins,
+  comparePlugins,
+  getInstalledPlugins,
+  uploadPlugins,
+} from "./plugins";
 import {
   applyPluginPreferences,
   applyZoteroPreferences,
   collectPluginPreferences,
   collectZoteroPreferences,
+  comparePluginPreferences,
+  compareZoteroPreferences,
 } from "./preferences";
+import { getPreferenceNamespace } from "./prefKeys";
 import {
   type SettingsData,
   createSettings,
@@ -29,12 +52,13 @@ import {
 } from "./settingsStore";
 import { applySiteSettings, collectSiteSettings } from "./siteSettings";
 import {
+  findFile,
   getContainer,
   isUploaded,
   resolveContainer,
   resolveOrCreateContainer,
 } from "./store";
-import { applyStyles, uploadStyles } from "./styles";
+import { applyStyles, compareStyles, uploadStyles } from "./styles";
 import { isSyncReady, syncLibrary } from "./zoteroSync";
 
 export { SyncError, isSyncReady };
@@ -100,6 +124,153 @@ export async function getLastSynced(): Promise<Date | "unknown" | "never"> {
   const settings = container && (await readLocalSettings(container));
   if (!settings) return "never";
   return settings.timestamp ? new Date(settings.timestamp) : "unknown";
+}
+
+/**
+ * - `same`: nothing known to differ
+ * - `differs`: see the difference
+ * - `not-synced`: nothing of this kind is in the cloud yet
+ * - `unknown`: the cloud copy is not on this device or cannot be read
+ * - `off`: the user does not sync this kind of data
+ */
+export type CategoryState =
+  | "same"
+  | "differs"
+  | "not-synced"
+  | "unknown"
+  | "off";
+
+export interface CategoryStatus {
+  state: CategoryState;
+  diff?: Difference;
+}
+
+export interface PluginStatus {
+  id: string;
+  /** The plugin's name, or its ID if it is not installed here. */
+  name: string;
+  file: PluginFileState;
+  /** The plugin's settings that differ, by key. */
+  preferences: string[];
+}
+
+export interface SyncStatus {
+  categories: Record<CategoryId, CategoryStatus>;
+  plugins: PluginStatus[];
+  /**
+   * Synced plugin settings that differ and belong to no plugin installed
+   * here, by key.
+   */
+  otherPluginPreferences: string[];
+}
+
+/**
+ * How this device differs from what is in the cloud, for each kind of data.
+ * Changes nothing, and touches the network only when asked to.
+ *
+ * @param refresh - sync the library first and download the settings file if
+ *   needed, rather than compare with what is already on this device
+ */
+export async function getSyncStatus({
+  refresh = false,
+}: { refresh?: boolean } = {}): Promise<SyncStatus> {
+  if (refresh) await syncLibrary();
+  const container = await getContainer();
+  const settings = container
+    ? await (refresh ? readSettings(container) : readLocalSettings(container))
+    : null;
+  const complete = !!settings && isCompleteSnapshot(settings);
+  const installed = await getInstalledPlugins();
+  const filter = createPluginFilter(getPluginSelection(), installed);
+
+  // A settings file in the cloud that is not on this device cannot be
+  // compared; one without data of a kind means that kind was never synced
+  const missingState: CategoryState =
+    !settings && container && findFile(container, SETTINGS_FILENAME)
+      ? "unknown"
+      : "not-synced";
+
+  const categories = {} as Record<CategoryId, CategoryStatus>;
+
+  if (!isCategoryEnabled("zoteroPreferences")) {
+    categories.zoteroPreferences = { state: "off" };
+  } else if (settings?.zoteroPreferences) {
+    categories.zoteroPreferences = fromDiff(
+      compareZoteroPreferences(settings.zoteroPreferences, complete),
+    );
+  } else {
+    categories.zoteroPreferences = { state: missingState };
+  }
+
+  if (!isCategoryEnabled("siteSettings")) {
+    categories.siteSettings = { state: "off" };
+  } else if (settings?.siteSettings) {
+    categories.siteSettings = fromDiff(
+      compareSiteSettings(await collectSiteSettings(), settings.siteSettings),
+    );
+  } else {
+    categories.siteSettings = { state: missingState };
+  }
+
+  if (!isCategoryEnabled("citationStyles")) {
+    categories.citationStyles = { state: "off" };
+  } else {
+    const diff = container && (await compareStyles(container));
+    categories.citationStyles = diff ? fromDiff(diff) : { state: "not-synced" };
+  }
+
+  // Plugin settings, attributed to the plugin they belong to
+  const preferenceDiff = settings?.pluginPreferences
+    ? comparePluginPreferences(
+        settings.pluginPreferences,
+        complete,
+        filter.includesPreference,
+      )
+    : emptyDifference();
+  const preferencesByPlugin = new Map<string, string[]>();
+  const otherPluginPreferences: string[] = [];
+  for (const key of [
+    ...preferenceDiff.localOnly,
+    ...preferenceDiff.cloudOnly,
+    ...preferenceDiff.changed,
+  ].sort()) {
+    const owner = findOwner(getPreferenceNamespace(key), installed);
+    if (!owner) {
+      otherPluginPreferences.push(key);
+      continue;
+    }
+    const keys = preferencesByPlugin.get(owner.id) ?? [];
+    keys.push(key);
+    preferencesByPlugin.set(owner.id, keys);
+  }
+
+  const files = container
+    ? await comparePlugins(container, installed, filter)
+    : installed
+        .filter((plugin) => filter.includesPlugin(plugin.id))
+        .map((plugin) => ({ id: plugin.id, state: "local-only" as const }));
+  const fileStates = new Map(files.map((file) => [file.id, file.state]));
+  const ids = new Set([...fileStates.keys(), ...preferencesByPlugin.keys()]);
+  const names = new Map(installed.map((plugin) => [plugin.id, plugin.name]));
+  const plugins = [...ids]
+    .map((id) => ({
+      id,
+      name: names.get(id) ?? id,
+      file: fileStates.get(id) ?? ("same" as const),
+      preferences: preferencesByPlugin.get(id) ?? [],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return { categories, plugins, otherPluginPreferences };
+}
+
+function fromDiff(diff: Difference): CategoryStatus {
+  const state = !isSame(diff)
+    ? "differs"
+    : diff.unknown.length
+      ? "unknown"
+      : "same";
+  return { state, diff };
 }
 
 /**

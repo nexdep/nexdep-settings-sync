@@ -1,15 +1,29 @@
 /** Lists the installed third-party plugins and syncs their .xpi files. */
 
+import {
+  type PluginFile,
+  type PluginFileState,
+  comparePluginFile,
+} from "./compare";
 import { PLUGIN_EXTENSION } from "./constants";
 import { SyncError } from "./errors";
 import type { PluginFilter, PluginInfo } from "./pluginSelection";
 import { getPreferenceNamespace } from "./prefKeys";
-import { ensureLocalPath, getFiles, mirrorFiles } from "./store";
+import {
+  ensureLocalPath,
+  getFiles,
+  getLocalPath,
+  getStoredHash,
+  hashFile,
+  mirrorFiles,
+} from "./store";
 
 /** A plugin installed on this device from an .xpi file. */
 export interface InstalledPlugin extends PluginInfo {
   /** Path of the plugin's .xpi file. */
   path: string;
+  /** Installed version. */
+  version: string;
 }
 
 function getAddonManager() {
@@ -37,6 +51,7 @@ export async function getInstalledPlugins(): Promise<InstalledPlugin[]> {
       enabled: !plugin.userDisabled,
       namespaces: getDeclaredNamespaces(plugin),
       path,
+      version: String(plugin.version ?? ""),
     });
   }
   return plugins.sort((a, b) => a.name.localeCompare(b.name));
@@ -81,8 +96,83 @@ export async function applyPlugins(
   }
 }
 
+/** How a synced plugin's file here compares with the one in the cloud. */
+export interface PluginFileStatus {
+  id: string;
+  state: PluginFileState;
+}
+
+/**
+ * Compares the files of the synced plugins, here and in the cloud. A cloud
+ * file is never downloaded for this: its version is only read if it is
+ * already on this device, and its recorded hash stands in otherwise.
+ */
+export async function comparePlugins(
+  container: Zotero.Item,
+  plugins: InstalledPlugin[],
+  filter: PluginFilter,
+): Promise<PluginFileStatus[]> {
+  const local = new Map<string, PluginFile>();
+  for (const plugin of plugins) {
+    if (!filter.includesPlugin(plugin.id)) continue;
+    local.set(plugin.id, {
+      hash: await hashFile(plugin.path),
+      version: plugin.version || null,
+    });
+  }
+
+  const cloud = new Map<string, PluginFile>();
+  for (const item of getFiles(container, PLUGIN_EXTENSION)) {
+    const id = getPluginId(item.attachmentFilename);
+    if (!filter.includesPlugin(id)) continue;
+    const path = await getLocalPath(item);
+    cloud.set(id, {
+      hash: await getStoredHash(item),
+      version: path ? readXpiVersion(path) : null,
+    });
+  }
+
+  const compareVersions = (a: string, b: string) => Services.vc.compare(a, b);
+  return [...new Set([...local.keys(), ...cloud.keys()])].sort().map((id) => ({
+    id,
+    state: comparePluginFile(local.get(id), cloud.get(id), compareVersions),
+  }));
+}
+
+/** The version a plugin file declares in its manifest, if it can be read. */
+function readXpiVersion(path: string): string | null {
+  // @ts-expect-error - contract ID is missing from the type definitions
+  const reader: nsIZipReader = Components.classes[
+    "@mozilla.org/libjar/zip-reader;1"
+  ].createInstance(Components.interfaces.nsIZipReader);
+  try {
+    reader.open(Zotero.File.pathToFile(path));
+    const stream = reader.getInputStream("manifest.json");
+    const { NetUtil } = ChromeUtils.importESModule(
+      "resource://gre/modules/NetUtil.sys.mjs",
+    );
+    const text: string = NetUtil.readInputStreamToString(
+      stream,
+      stream.available(),
+      { charset: "UTF-8" },
+    );
+    stream.close();
+    const version = JSON.parse(text)?.version;
+    return typeof version === "string" && version ? version : null;
+  } catch (e) {
+    ztoolkit.log(`Could not read the version of ${path}`, e);
+    return null;
+  } finally {
+    try {
+      reader.close();
+    } catch {
+      // Never opened
+    }
+  }
+}
+
 /** The add-on manager names each plugin file after the plugin's ID. */
-function getPluginId(filename: string): string {
+export function getPluginId(filename: string): string {
   return filename.slice(0, -PLUGIN_EXTENSION.length);
 }
 

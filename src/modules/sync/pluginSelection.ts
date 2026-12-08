@@ -124,7 +124,7 @@ export function createPluginFilter(
  * The plugin a preference namespace belongs to. Plugins are not required to
  * declare their settings, so a plugin that declares none is matched by name.
  */
-function findOwner(
+export function findOwner(
   namespace: string,
   plugins: PluginInfo[],
 ): PluginInfo | undefined {
