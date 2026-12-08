@@ -70,15 +70,14 @@ export async function applyStyles(container: Zotero.Item): Promise<void> {
 }
 
 /**
- * How the custom styles here differ from the synced ones, by filename.
- * `undefined` when no style has been synced: applying would change nothing.
+ * How the custom styles here differ from the synced ones, by filename. No
+ * styles on either side is a match, not a lack of data: a device without
+ * custom styles uploads none.
  */
 export async function compareStyles(
   container: Zotero.Item,
-): Promise<Difference | undefined> {
+): Promise<Difference> {
   const synced = getFiles(container, STYLE_EXTENSION);
-  if (!synced.length) return undefined;
-
   const cloud = new Map<string, string | null>();
   for (const item of synced) {
     cloud.set(item.attachmentFilename, await getStoredHash(item));

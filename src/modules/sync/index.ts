@@ -214,9 +214,11 @@ export async function getSyncStatus({
 
   if (!isCategoryEnabled("citationStyles")) {
     categories.citationStyles = { state: "off" };
+  } else if (container && findFile(container, SETTINGS_FILENAME)) {
+    // Every sync writes the settings file, so styles have been synced too
+    categories.citationStyles = fromDiff(await compareStyles(container));
   } else {
-    const diff = container && (await compareStyles(container));
-    categories.citationStyles = diff ? fromDiff(diff) : { state: "not-synced" };
+    categories.citationStyles = { state: "not-synced" };
   }
 
   // Plugin settings, attributed to the plugin they belong to
