@@ -38,6 +38,7 @@ Each category, and each plugin, can be individually set to Yes or No. Everything
 - **Zotero Account Credentials** — never included in sync data
 - **Plugin credentials** — plugin settings whose name looks like a password, token or API key are excluded. This is a best-effort check on the setting's name, so review `settings.json` if a plugin stores a secret under an unusual name
 - **Zotero and add-on manager internals** — plugin settings only cover third-party plugins, not Zotero's own preferences or per-installation state
+- **Plugins' working data** — some plugins keep caches, history, one-time flags or local item IDs in their preferences. Those of known plugins (Citation Tally, LLM for Zotero, Better Notes, Actions and Tags) are left out, since they change as the plugin runs and would point at the wrong items on another device. The list is in [`src/modules/sync/prefKeys.ts`](src/modules/sync/prefKeys.ts)
 
 ## How It Works
 

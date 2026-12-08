@@ -255,6 +255,66 @@ const PLATFORM_ROOTS = new Set([
 ]);
 
 /**
+ * Preferences in which known plugins keep working data rather than settings,
+ * by plugin namespace. None of them is synced or compared: most hold local
+ * item, library or conversation IDs, which differ from device to device, and
+ * the rest are one-time flags, caches or history that change as the plugin
+ * runs. Names are relative to the namespace; a trailing `*` matches every
+ * name that starts with what precedes it.
+ */
+const PLUGIN_STATE_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // Citation Tally: lookup history and skip list, keyed by local item ID
+  "extensions.zotero.citationtally": [
+    "ignoredItems",
+    "semanticScholarTitleHistory",
+  ],
+  // LLM for Zotero: conversations, pinned papers and modes keyed by local
+  // item and library IDs; migration and notice flags; cache telemetry
+  "extensions.zotero.llmforzotero": [
+    "antigravityConversationModeMap",
+    "antigravityGlobalConversationMap",
+    "antigravityLastAllocated*",
+    "claudeCodeConversationModeMap",
+    "claudeCodeGlobalConversationMap",
+    "claudeCodeLastAllocated*",
+    "claudeCodeLegacyDaemonNoticeShown",
+    "claudeCodePaperConversationMap",
+    "claudeCodePermissionModeMigrationDone",
+    "codexAppServerConversationModeMap",
+    "codexAppServerGlobalConversationMap",
+    "codexAppServerLastAllocated*",
+    "codexAppServerPaperConversationMap",
+    "codexAppServerPermissionStateMigrationDone",
+    "contextCacheTelemetry",
+    "lastSeenVersion",
+    "lastUsedConversationModeMap",
+    "lastUsedGlobalConversationMap",
+    "lastUsedPaperConversationMap",
+    "modelProviderGroupsMigrationVersion",
+    "originalAgentPermissionModeMigrationDone",
+    "shortcutDefaultsMigrationVersion",
+    "standalonePinnedPapers",
+  ],
+  // Better Notes: which notes are synced to which local Markdown files
+  "extensions.zotero.Knowledge4Zotero": ["syncNoteIds", "syncDetail-*"],
+  // Actions and Tags: libraries turned off, by local library ID
+  "extensions.actionsTags": ["disabledLibraries"],
+};
+
+/** Whether a key is a known plugin's working data rather than a setting. */
+export function isPluginStateKey(key: string): boolean {
+  const namespace = getPreferenceNamespace(key);
+  const names = PLUGIN_STATE_KEYS[namespace];
+  if (!names || !key.startsWith(`${namespace}.`)) return false;
+  const name = key.slice(namespace.length + 1);
+  return names.some((pattern) =>
+    pattern.endsWith("*")
+      ? name.startsWith(pattern.slice(0, -1))
+      : name === pattern,
+  );
+}
+
+/**
  * Key names that suggest a credential. A heuristic by necessity: plugins
  * choose their own names. `token` only matches as a whole word, so settings
  * such as `maxTokens` or `tokenLimit` still sync.
@@ -292,7 +352,8 @@ function isPlatformKey(key: string): boolean {
 /**
  * Whether a key is a third-party plugin's setting, synced by the "Plugin
  * configurations" category. Zotero's own preferences, application state,
- * this plugin's preferences and likely credentials are all excluded.
+ * this plugin's preferences, likely credentials and known plugins' working
+ * data are all excluded.
  */
 export function isPluginPreferenceKey(key: string): boolean {
   return (
@@ -300,7 +361,8 @@ export function isPluginPreferenceKey(key: string): boolean {
     !key.startsWith(OWN_BRANCH) &&
     !isZoteroCoreKey(key) &&
     !isPlatformKey(key) &&
-    !isSecretKey(key)
+    !isSecretKey(key) &&
+    !isPluginStateKey(key)
   );
 }
 

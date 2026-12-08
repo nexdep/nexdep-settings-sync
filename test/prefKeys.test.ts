@@ -3,6 +3,7 @@ import {
   ZOTERO_PREF_KEYS,
   getPreferenceNamespace,
   isPluginPreferenceKey,
+  isPluginStateKey,
   isSecretKey,
   isZoteroPreferenceKey,
 } from "../src/modules/sync/prefKeys";
@@ -94,5 +95,39 @@ describe("prefKeys", function () {
       getPreferenceNamespace("extensions.zotero.translators.better-bibtex.x"),
       "extensions.zotero.translators.better-bibtex",
     );
+  });
+
+  it("keeps known plugins' working data out of plugin preferences", function () {
+    for (const key of [
+      "extensions.zotero.citationtally.ignoredItems",
+      "extensions.zotero.citationtally.semanticScholarTitleHistory",
+      "extensions.zotero.llmforzotero.claudeCodePaperConversationMap",
+      "extensions.zotero.llmforzotero.claudeCodeLastAllocatedGlobalConversationKey",
+      "extensions.zotero.llmforzotero.modelProviderGroupsMigrationVersion",
+      "extensions.zotero.llmforzotero.standalonePinnedPapers",
+      "extensions.zotero.Knowledge4Zotero.syncNoteIds",
+      "extensions.zotero.Knowledge4Zotero.syncDetail-1234",
+      "extensions.actionsTags.disabledLibraries",
+    ]) {
+      assert.isTrue(isPluginStateKey(key), key);
+      assert.isFalse(isPluginPreferenceKey(key), key);
+    }
+  });
+
+  it("still syncs the settings of plugins with known working data", function () {
+    for (const key of [
+      "extensions.zotero.citationtally.databaseOrder",
+      "extensions.zotero.citationtally.autoUpdate",
+      "extensions.zotero.citationtally.ignoredItemsRetryDays",
+      "extensions.zotero.llmforzotero.model",
+      "extensions.zotero.llmforzotero.codexAppServerPermissionState",
+      "extensions.zotero.Knowledge4Zotero.syncPeriodSeconds",
+      "extensions.actionsTags.showPopup",
+      // The same name under another plugin is that plugin's own business
+      "extensions.zotero.otherplugin.ignoredItems",
+    ]) {
+      assert.isFalse(isPluginStateKey(key), key);
+      assert.isTrue(isPluginPreferenceKey(key), key);
+    }
   });
 });
