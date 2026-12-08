@@ -1,9 +1,12 @@
 <p align="center">
-  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/logo.webp" alt="Zotero Settings Sync" width="480">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo-light.png" alt="Zotero Settings Sync" width="480">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-10-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 10"></a>
+  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-10-green?style=flat-square&logo=zotero&logoColor=5EC27A" alt="Zotero 10"></a>
   <a href="https://github.com/windingwind/zotero-plugin-template"><img src="https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github" alt="Using Zotero Plugin Template"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square" alt="License: AGPL v3"></a>
   <br>
@@ -15,7 +18,7 @@
 Synchronize your Zotero settings, plugin configurations, installed plugins, custom citation styles, and site-specific settings across devices using Zotero's built-in sync. No external accounts or services required. Supports English, Simplified Chinese, and Traditional Chinese.
 
 <p align="center">
-  <img src="https://ik.imagekit.io/accccchk12312313dfs/zotero-settings-sync/screenshot.webp?updatedAt=1777108156321" alt="Settings Sync Preferences Pane" width="700">
+  <img src="docs/screenshot.png" alt="Settings Sync Preferences Pane" width="700">
 </p>
 
 ## What Gets Synced
