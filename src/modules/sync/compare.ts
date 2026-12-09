@@ -173,3 +173,40 @@ export function comparePluginFile(
   }
   return localHash && cloudHash ? "differs" : "unknown";
 }
+
+/** Which way an operation copies data. */
+export type Direction = "upload" | "apply";
+
+/** Why an operation leaves a difference as it is. */
+export type SkipReason =
+  /** Applying never downgrades a plugin. */
+  | "local-newer"
+  /** Applying never removes a plugin. */
+  | "never-removed"
+  /** Nothing of this kind is in the cloud to apply. */
+  | "nothing-in-cloud"
+  /** No styles are in the cloud, and applying then removes none. */
+  | "no-cloud-styles";
+
+/**
+ * Why an operation leaves a plugin file in this state as it is, or
+ * `undefined` if it changes it. Uploading replaces every file that differs;
+ * applying installs only a newer or missing plugin.
+ */
+export function skipPluginFile(
+  state: PluginFileState,
+  direction: Direction,
+): SkipReason | undefined {
+  if (direction === "upload") return undefined;
+  if (state === "local-newer") return "local-newer";
+  if (state === "local-only") return "never-removed";
+  return undefined;
+}
+
+/**
+ * Whether applying needs the cloud's copy of a plugin file in this state.
+ * Files whose version cannot be compared are fetched, and installed if newer.
+ */
+export function needsDownload(state: PluginFileState): boolean {
+  return state !== "same" && !skipPluginFile(state, "apply");
+}

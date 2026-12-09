@@ -36,30 +36,50 @@ const KNOWN_BUNDLED_STYLES = [
 
 let bundledStyles: Set<string> | undefined;
 
+/** Uploads the custom styles that differ from the synced ones. */
 export async function uploadStyles(container: Zotero.Item): Promise<void> {
+  const diff = await compareStyles(container);
+  const outdated = new Set([
+    ...diff.localOnly,
+    ...diff.changed,
+    ...diff.unknown,
+  ]);
   const names = await getCustomStyleNames();
-  await mirrorFiles(container, STYLE_EXTENSION, names.map(getStylePath));
+  await mirrorFiles(container, STYLE_EXTENSION, names.map(getStylePath), {
+    needsUpload: (name) => outdated.has(name),
+  });
 }
 
 /**
- * Installs the synced styles and removes custom styles that are not among
- * them. Nothing is removed unless every synced style could be installed, and
- * an empty synced set removes nothing: it more likely means styles were never
- * synced than that the user has none.
+ * Installs the synced styles that differ from the ones here and removes
+ * custom styles that are not among them. Nothing is removed unless every
+ * synced style could be installed, and an empty synced set removes nothing:
+ * it more likely means styles were never synced than that the user has none.
  *
  * @throws SyncError if a synced style cannot be downloaded
  */
 export async function applyStyles(container: Zotero.Item): Promise<void> {
-  const synced = new Map<string, string>();
-  for (const item of getFiles(container, STYLE_EXTENSION)) {
+  const items = getFiles(container, STYLE_EXTENSION);
+  if (!items.length) return;
+  const diff = await compareStyles(container);
+  const outdated = new Set([
+    ...diff.cloudOnly,
+    ...diff.changed,
+    ...diff.unknown,
+  ]);
+
+  const synced = new Set<string>();
+  const downloaded = new Map<string, string>();
+  for (const item of items) {
     const name = item.attachmentFilename;
+    synced.add(name);
+    if (!outdated.has(name)) continue;
     const path = await ensureLocalPath(item);
     if (!path) throw new SyncError("pref-error-file-unavailable", { name });
-    synced.set(name, path);
+    downloaded.set(name, path);
   }
-  if (!synced.size) return;
 
-  for (const [name, path] of synced) {
+  for (const [name, path] of downloaded) {
     await IOUtils.copy(path, getStylePath(name));
   }
   for (const name of await getCustomStyleNames()) {

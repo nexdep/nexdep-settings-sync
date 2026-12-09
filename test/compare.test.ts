@@ -6,6 +6,8 @@ import {
   compareSnapshots,
   countDifferences,
   isSame,
+  needsDownload,
+  skipPluginFile,
 } from "../src/modules/sync/compare";
 
 const A = "extensions.zotero.sync.autoSync";
@@ -148,6 +150,40 @@ describe("compare", function () {
       const file = { hash: "aa", version: "1" };
       assert.equal(comparePluginFile(file, undefined, byNumber), "local-only");
       assert.equal(comparePluginFile(undefined, file, byNumber), "cloud-only");
+    });
+  });
+
+  describe("skipPluginFile", function () {
+    it("uploads every file that differs", function () {
+      for (const state of [
+        "cloud-newer",
+        "local-newer",
+        "differs",
+        "local-only",
+        "cloud-only",
+        "unknown",
+      ] as const) {
+        assert.isUndefined(skipPluginFile(state, "upload"), state);
+      }
+    });
+
+    it("never downgrades or removes a plugin when applying", function () {
+      assert.equal(skipPluginFile("local-newer", "apply"), "local-newer");
+      assert.equal(skipPluginFile("local-only", "apply"), "never-removed");
+      assert.isUndefined(skipPluginFile("cloud-newer", "apply"));
+      assert.isUndefined(skipPluginFile("cloud-only", "apply"));
+    });
+  });
+
+  describe("needsDownload", function () {
+    it("fetches only files that applying may install", function () {
+      assert.isTrue(needsDownload("cloud-newer"));
+      assert.isTrue(needsDownload("cloud-only"));
+      assert.isTrue(needsDownload("differs"));
+      assert.isTrue(needsDownload("unknown"));
+      assert.isFalse(needsDownload("same"));
+      assert.isFalse(needsDownload("local-newer"));
+      assert.isFalse(needsDownload("local-only"));
     });
   });
 });

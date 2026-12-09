@@ -12,12 +12,19 @@ import {
 } from "./categories";
 import {
   type Difference,
+  type Direction,
   type PluginFileState,
+  type SkipReason,
   compareSiteSettings,
   emptyDifference,
   isSame,
+  skipPluginFile,
 } from "./compare";
-import { SETTINGS_FILENAME, SETTINGS_VERSION } from "./constants";
+import {
+  SETTINGS_FILENAME,
+  SETTINGS_VERSION,
+  STYLE_EXTENSION,
+} from "./constants";
 import { SyncError } from "./errors";
 import {
   type PluginFilter,
@@ -54,6 +61,7 @@ import { applySiteSettings, collectSiteSettings } from "./siteSettings";
 import {
   findFile,
   getContainer,
+  getFiles,
   isUploaded,
   resolveContainer,
   resolveOrCreateContainer,
@@ -62,6 +70,7 @@ import { applyStyles, compareStyles, uploadStyles } from "./styles";
 import { isSyncReady, syncLibrary } from "./zoteroSync";
 
 export { SyncError, isSyncReady };
+export type { Direction, SkipReason };
 
 /** Saves this device's settings to the library and uploads them. */
 export async function syncToCloud(): Promise<void> {
@@ -91,15 +100,13 @@ export async function applyFromCloud(): Promise<void> {
   const settings = await readSettings(container);
   if (!settings) throw new SyncError("pref-error-no-file");
   const complete = isCompleteSnapshot(settings);
-  const filter = createPluginFilter(
-    getPluginSelection(),
-    await getInstalledPlugins(),
-  );
+  const plugins = await getInstalledPlugins();
+  const filter = createPluginFilter(getPluginSelection(), plugins);
 
   // Plugins go first: installing one registers its default preferences,
   // which the synced configuration then overrides
   if (isCategoryEnabled("citationStyles")) await applyStyles(container);
-  await applyPlugins(container, filter);
+  await applyPlugins(container, plugins, filter);
   if (isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) {
     applyZoteroPreferences(settings.zoteroPreferences, complete);
   }
@@ -139,6 +146,8 @@ export interface CategoryStatus {
   diff?: Difference;
   /** Whether the user syncs this; if not, the state is for information. */
   synced: boolean;
+  /** Why the operation asked about leaves the difference as it is. */
+  skip?: SkipReason;
 }
 
 export interface PluginStatus {
@@ -150,6 +159,10 @@ export interface PluginStatus {
   preferences: string[];
   /** Whether the user syncs this plugin. */
   synced: boolean;
+  /** Whether the plugin is installed here but disabled. */
+  disabled: boolean;
+  /** Why the operation asked about leaves the plugin file as it is. */
+  fileSkip?: SkipReason;
 }
 
 export interface SyncStatus {
@@ -168,10 +181,14 @@ export interface SyncStatus {
  *
  * @param refresh - sync the library first and download the settings file if
  *   needed, rather than compare with what is already on this device
+ * @param direction - compare by what the operation in this direction would
+ *   change, and say which differences it leaves as they are. Without it,
+ *   preferences are compared as applying would change them.
  */
 export async function getSyncStatus({
   refresh = false,
-}: { refresh?: boolean } = {}): Promise<SyncStatus> {
+  direction,
+}: { refresh?: boolean; direction?: Direction } = {}): Promise<SyncStatus> {
   if (refresh) await syncLibrary();
   const container = await getContainer();
   const settings = container
@@ -193,7 +210,11 @@ export async function getSyncStatus({
     zoteroPreferences: {
       ...(settings?.zoteroPreferences
         ? fromDiff(
-            compareZoteroPreferences(settings.zoteroPreferences, complete),
+            compareZoteroPreferences(
+              settings.zoteroPreferences,
+              complete,
+              direction,
+            ),
           )
         : { state: missingState }),
       synced: isCategoryEnabled("zoteroPreferences"),
@@ -218,10 +239,30 @@ export async function getSyncStatus({
     },
   };
 
+  if (direction === "apply") {
+    for (const category of Object.values(categories)) {
+      if (category.state === "not-synced") category.skip = "nothing-in-cloud";
+    }
+    // Applying an empty set of styles removes none
+    const styles = categories.citationStyles;
+    if (
+      styles.state === "differs" &&
+      container &&
+      !getFiles(container, STYLE_EXTENSION).length
+    ) {
+      styles.skip = "no-cloud-styles";
+    }
+  }
+
   // Plugin settings, attributed to the plugin they belong to. Those of
   // plugins the user does not sync are compared too, for information.
   const preferenceDiff = settings?.pluginPreferences
-    ? comparePluginPreferences(settings.pluginPreferences, complete, () => true)
+    ? comparePluginPreferences(
+        settings.pluginPreferences,
+        complete,
+        () => true,
+        direction,
+      )
     : emptyDifference();
   const preferencesByPlugin = new Map<string, string[]>();
   const otherPluginPreferences: string[] = [];
@@ -248,15 +289,23 @@ export async function getSyncStatus({
       }));
   const fileStates = new Map(files.map((file) => [file.id, file.state]));
   const ids = new Set([...fileStates.keys(), ...preferencesByPlugin.keys()]);
-  const names = new Map(installed.map((plugin) => [plugin.id, plugin.name]));
+  const byId = new Map(installed.map((plugin) => [plugin.id, plugin]));
   const plugins = [...ids]
-    .map((id) => ({
-      id,
-      name: names.get(id) ?? id,
-      file: fileStates.get(id) ?? ("same" as const),
-      preferences: preferencesByPlugin.get(id) ?? [],
-      synced: filter.includesPlugin(id),
-    }))
+    .map((id): PluginStatus => {
+      const file = fileStates.get(id) ?? "same";
+      return {
+        id,
+        name: byId.get(id)?.name ?? id,
+        file,
+        preferences: preferencesByPlugin.get(id) ?? [],
+        synced: filter.includesPlugin(id),
+        disabled: byId.get(id)?.enabled === false,
+        fileSkip:
+          direction && file !== "same"
+            ? skipPluginFile(file, direction)
+            : undefined,
+      };
+    })
     // Plugins that are not synced go last
     .sort(
       (a, b) =>

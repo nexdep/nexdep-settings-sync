@@ -4,6 +4,7 @@ import {
   type PluginFile,
   type PluginFileState,
   comparePluginFile,
+  needsDownload,
 } from "./compare";
 import { PLUGIN_EXTENSION } from "./constants";
 import { SyncError } from "./errors";
@@ -58,38 +59,57 @@ export async function getInstalledPlugins(): Promise<InstalledPlugin[]> {
 }
 
 /**
- * Uploads the files of the plugins that are synced. Files of the other
- * plugins are left as they are in the container.
+ * Uploads the files of the synced plugins that differ from the cloud copy,
+ * by the comparison the status list shows: a file of the same version is
+ * not uploaded again. Files of the other plugins are left as they are in the
+ * container.
  */
 export async function uploadPlugins(
   container: Zotero.Item,
   plugins: InstalledPlugin[],
   filter: PluginFilter,
 ): Promise<void> {
-  const paths = plugins
-    .filter((plugin) => filter.includesPlugin(plugin.id))
-    .map((plugin) => plugin.path);
+  const synced = plugins.filter((plugin) => filter.includesPlugin(plugin.id));
+  const states = new Map(
+    (await comparePlugins(container, synced)).map((file) => [
+      file.id,
+      file.state,
+    ]),
+  );
   await mirrorFiles(
     container,
     PLUGIN_EXTENSION,
-    paths,
-    (filename) => !filter.includesPlugin(getPluginId(filename)),
+    synced.map((plugin) => plugin.path),
+    {
+      needsUpload: (filename) => states.get(getPluginId(filename)) !== "same",
+      isOutOfScope: (filename) => !filter.includesPlugin(getPluginId(filename)),
+    },
   );
 }
 
 /**
  * Installs synced plugins that are missing here or newer than the installed
- * version. A plugin is never downgraded and none is removed.
+ * version. A plugin is never downgraded and none is removed. Files the
+ * comparison calls the same are not downloaded.
  *
  * @throws SyncError if a synced plugin cannot be downloaded
  */
 export async function applyPlugins(
   container: Zotero.Item,
+  plugins: InstalledPlugin[],
   filter: PluginFilter,
 ): Promise<void> {
+  const states = new Map(
+    (await comparePlugins(container, plugins)).map((file) => [
+      file.id,
+      file.state,
+    ]),
+  );
   for (const item of getFiles(container, PLUGIN_EXTENSION)) {
     const name = item.attachmentFilename;
-    if (!filter.includesPlugin(getPluginId(name))) continue;
+    const id = getPluginId(name);
+    if (!filter.includesPlugin(id)) continue;
+    if (!needsDownload(states.get(id) ?? "unknown")) continue;
     const path = await ensureLocalPath(item);
     if (!path) throw new SyncError("pref-error-file-unavailable", { name });
     await installIfNewer(path);

@@ -179,9 +179,12 @@ export async function putFile(
 
 /**
  * Makes the container's files with the given extension match a set of local
- * files: uploads new and changed ones, removes those no longer present, and
- * leaves identical ones untouched.
+ * files: uploads those the caller says need it, removes those no longer
+ * present, and leaves the others untouched.
  *
+ * @param needsUpload - tells, by filename, whether a local file must replace
+ *   the container's copy; callers decide with the comparison the status list
+ *   shows, so that what it calls the same is not uploaded
  * @param isOutOfScope - tells, by filename, which files in the container the
  *   set does not speak for; those are kept even though they are not in it
  */
@@ -189,7 +192,13 @@ export async function mirrorFiles(
   container: Zotero.Item,
   extension: string,
   paths: string[],
-  isOutOfScope: (filename: string) => boolean = () => false,
+  {
+    needsUpload,
+    isOutOfScope = () => false,
+  }: {
+    needsUpload: (filename: string) => boolean;
+    isOutOfScope?: (filename: string) => boolean;
+  },
 ): Promise<void> {
   const stale = new Map<string, Zotero.Item[]>();
   for (const item of getFiles(container, extension)) {
@@ -200,24 +209,18 @@ export async function mirrorFiles(
 
   for (const path of paths) {
     const name = PathUtils.filename(path);
-    const [current, ...extras] = stale.get(name) ?? [];
+    // Of duplicates, the last is kept: it is the one comparisons look at
+    const extras = stale.get(name) ?? [];
+    const current = extras.pop();
     stale.delete(name);
     for (const item of extras) await item.eraseTx();
-    if (current && (await hasSameContent(current, path))) continue;
+    if (current && !needsUpload(name)) continue;
     await putFile(container, path);
   }
 
   for (const items of stale.values()) {
     for (const item of items) await item.eraseTx();
   }
-}
-
-async function hasSameContent(
-  item: Zotero.Item,
-  path: string,
-): Promise<boolean> {
-  const stored = await getStoredHash(item);
-  return !!stored && stored === (await hashFile(path));
 }
 
 /** MD5 of a file on this device, in lowercase hex. */
