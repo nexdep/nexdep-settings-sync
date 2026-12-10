@@ -296,9 +296,13 @@ async function readCloudSettings(
       ? readSettings(container)
       : readLocalSettings(container));
   } catch (e) {
-    // An unreadable file cannot be built on, but uploading replaces it
-    if (direction !== "upload") throw e;
-    ztoolkit.log("Starting from empty settings", e);
+    // A corrupt file holds nothing to keep, so uploading may replace it. A
+    // file that could not be obtained still holds what other devices synced:
+    // starting from empty would drop the kinds and plugins this one excludes.
+    const corrupt =
+      e instanceof SyncError && e.messageId === "pref-error-format";
+    if (direction !== "upload" || !corrupt) throw e;
+    ztoolkit.log("Replacing a corrupt settings file", e);
     return null;
   }
 }
