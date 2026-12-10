@@ -36,44 +36,55 @@ const KNOWN_BUNDLED_STYLES = [
 
 let bundledStyles: Set<string> | undefined;
 
-/** Uploads the custom styles that differ from the synced ones. */
-export async function uploadStyles(container: Zotero.Item): Promise<void> {
-  const diff = await compareStyles(container);
-  const outdated = new Set([
-    ...diff.localOnly,
-    ...diff.changed,
-    ...diff.unknown,
-  ]);
-  const names = await getCustomStyleNames();
-  await mirrorFiles(container, STYLE_EXTENSION, names.map(getStylePath), {
-    needsUpload: (name) => outdated.has(name),
-  });
+/** How the custom styles here compare with the synced ones. */
+export interface StyleComparison {
+  /** What differs, by filename. */
+  diff: Difference;
+  /** The custom styles here, by filename. */
+  local: string[];
+  /** The synced styles, by filename. */
+  cloud: string[];
+  /** Whether a style was known to be the same on both sides. */
+  isSame(name: string): boolean;
 }
 
 /**
- * Installs the synced styles that differ from the ones here and removes
- * custom styles that are not among them. Nothing is removed unless every
- * synced style could be installed, and an empty synced set removes nothing:
- * it more likely means styles were never synced than that the user has none.
+ * Uploads the custom styles the comparison calls different and removes
+ * synced styles no longer here.
  *
+ * @param comparison - the comparison the operation was planned with
+ */
+export async function uploadStyles(
+  container: Zotero.Item,
+  comparison: StyleComparison,
+): Promise<void> {
+  await mirrorFiles(
+    container,
+    STYLE_EXTENSION,
+    comparison.local.map(getStylePath),
+    { needsUpload: (name) => !comparison.isSame(name) },
+  );
+}
+
+/**
+ * Installs the synced styles the comparison calls different, or that it did
+ * not see, and removes custom styles that are not synced. Nothing is removed
+ * unless every synced style could be installed, and an empty synced set
+ * removes nothing: it more likely means styles were never synced than that
+ * the user has none.
+ *
+ * @param comparison - the comparison the operation was planned with
  * @throws SyncError if a synced style cannot be downloaded
  */
-export async function applyStyles(container: Zotero.Item): Promise<void> {
-  const items = getFiles(container, STYLE_EXTENSION);
-  if (!items.length) return;
-  const diff = await compareStyles(container);
-  const outdated = new Set([
-    ...diff.cloudOnly,
-    ...diff.changed,
-    ...diff.unknown,
-  ]);
-
-  const synced = new Set<string>();
+export async function applyStyles(
+  container: Zotero.Item,
+  comparison: StyleComparison,
+): Promise<void> {
+  const synced = getFiles(container, STYLE_EXTENSION);
+  if (!synced.size) return;
   const downloaded = new Map<string, string>();
-  for (const item of items) {
-    const name = item.attachmentFilename;
-    synced.add(name);
-    if (!outdated.has(name)) continue;
+  for (const [name, item] of synced) {
+    if (comparison.isSame(name)) continue;
     const path = await ensureLocalPath(item);
     if (!path) throw new SyncError("pref-error-file-unavailable", { name });
     downloaded.set(name, path);
@@ -82,7 +93,7 @@ export async function applyStyles(container: Zotero.Item): Promise<void> {
   for (const [name, path] of downloaded) {
     await IOUtils.copy(path, getStylePath(name));
   }
-  for (const name of await getCustomStyleNames()) {
+  for (const name of comparison.local) {
     if (!synced.has(name)) {
       await IOUtils.remove(getStylePath(name), { ignoreAbsent: true });
     }
@@ -90,23 +101,34 @@ export async function applyStyles(container: Zotero.Item): Promise<void> {
 }
 
 /**
- * How the custom styles here differ from the synced ones, by filename. No
- * styles on either side is a match, not a lack of data: a device without
- * custom styles uploads none.
+ * How the custom styles here differ from the synced ones. No styles on
+ * either side is a match, not a lack of data: a device without custom
+ * styles uploads none.
+ *
+ * @param container - `undefined` if nothing is in the cloud yet
  */
 export async function compareStyles(
-  container: Zotero.Item,
-): Promise<Difference> {
-  const synced = getFiles(container, STYLE_EXTENSION);
+  container: Zotero.Item | undefined,
+): Promise<StyleComparison> {
   const cloud = new Map<string, string | null>();
-  for (const item of synced) {
-    cloud.set(item.attachmentFilename, await getStoredHash(item));
+  const synced = container ? getFiles(container, STYLE_EXTENSION) : new Map();
+  for (const [name, item] of synced) {
+    cloud.set(name, await getStoredHash(item));
   }
-  const local = new Map<string, string>();
-  for (const name of await getCustomStyleNames()) {
-    local.set(name, await hashFile(getStylePath(name)));
+  const local = await getCustomStyleNames();
+  const hashes = new Map<string, string>();
+  for (const name of local) {
+    hashes.set(name, await hashFile(getStylePath(name)));
   }
-  return compareFiles(local, cloud);
+  const diff = compareFiles(hashes, cloud);
+  const different = new Set([...diff.changed, ...diff.unknown]);
+  return {
+    diff,
+    local,
+    cloud: [...cloud.keys()],
+    isSame: (name) =>
+      hashes.has(name) && cloud.has(name) && !different.has(name),
+  };
 }
 
 function getStylePath(name: string): string {

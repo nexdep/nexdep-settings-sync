@@ -69,7 +69,6 @@ pref-confirm-sync-title = Sync to Cloud
 pref-confirm-sync-intro = These will be uploaded from this device, replacing what is in the cloud:
 pref-confirm-apply-title = Apply from Cloud
 pref-confirm-apply-intro = These will be applied from the cloud, replacing what is on this device:
-pref-confirm-unchecked = Could not check what will change. Continue anyway?
 pref-confirm-ok = Confirm
 pref-confirm-cancel = Cancel
 pref-confirm-nothing = Nothing will change.

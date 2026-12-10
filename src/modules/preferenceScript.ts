@@ -3,7 +3,7 @@
 import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
 import { ChoiceMatrix } from "./choiceMatrix";
-import { type ConfirmEntry, confirmChanges } from "./confirmDialog";
+import { type ConfirmOptions, confirmChanges } from "./confirmDialog";
 import {
   type CategoryStatus,
   type Direction,
@@ -11,11 +11,10 @@ import {
   type SkipReason,
   type SyncStatus,
   SyncError,
-  applyFromCloud,
+  SyncPlan,
   getLastSynced,
   getSyncStatus,
   isSyncReady,
-  syncToCloud,
 } from "./sync";
 import {
   type Difference,
@@ -66,6 +65,8 @@ const READY_COLOR = "#5cb85c";
 const NOT_READY_COLOR = "#f0ad4e";
 
 const SKIP_LABELS: Record<SkipReason, FluentMessageId> = {
+  excluded: "pref-skip-excluded",
+  disabled: "pref-skip-disabled",
   "local-newer": "pref-skip-local-newer",
   "never-removed": "pref-skip-never-removed",
   "nothing-in-cloud": "pref-skip-nothing-in-cloud",
@@ -80,7 +81,6 @@ const CATEGORY_LABELS: Record<CategoryId, FluentMessageId> = {
 
 /** An operation started from the pane, and how to present it. */
 interface Action {
-  run: () => Promise<void>;
   /** Which way the action copies data. */
   direction: Direction;
   buttonId: string;
@@ -97,7 +97,6 @@ interface Action {
 }
 
 const SYNC_ACTION: Action = {
-  run: syncToCloud,
   direction: "upload",
   buttonId: SYNC_BUTTON,
   busyLabel: "pref-syncing",
@@ -109,7 +108,6 @@ const SYNC_ACTION: Action = {
 };
 
 const APPLY_ACTION: Action = {
-  run: applyFromCloud,
   direction: "apply",
   buttonId: APPLY_BUTTON,
   busyLabel: "pref-applying",
@@ -251,9 +249,11 @@ async function runAction(doc: Document, action: Action): Promise<void> {
   let succeeded = false;
   try {
     button?.setAttribute("label", getString("pref-checking"));
-    if (!(await confirmAction(doc, action))) return;
+    const plan = await SyncPlan.create(action.direction);
+    showDiff(doc, { status: plan.status });
+    if (!(await confirmChanges(describePlan(plan, action)))) return;
     button?.setAttribute("label", getString(action.busyLabel));
-    await action.run();
+    await plan.run();
     succeeded = true;
     showToast(getString(action.successMessage), "success");
   } catch (e) {
@@ -277,48 +277,22 @@ async function runAction(doc: Document, action: Action): Promise<void> {
 }
 
 /**
- * Fetches the latest state of the cloud, lists what the action will change
- * and what it will leave as it is, and asks the user to confirm. Entries
- * already in sync are left out.
+ * What the dialog shows for a plan: the differences the action changes, and
+ * those it leaves as they are, with why. Entries already in sync are left
+ * out.
  */
-async function confirmAction(doc: Document, action: Action): Promise<boolean> {
-  // The pane's list is updated too, without a direction; comparing by the
-  // action's direction then only reads what was just fetched
-  const fetched = await refreshDiff(doc, true);
-  let error = fetched.error;
-  let plan: Plan | undefined;
-  if (fetched.status) {
-    try {
-      plan = planAction(await getSyncStatus({ direction: action.direction }));
-    } catch (e) {
-      ztoolkit.log(e);
-      error = e;
-    }
-  }
-  return confirmChanges({
+function describePlan(plan: SyncPlan, action: Action): ConfirmOptions {
+  const { status } = plan;
+  const options: ConfirmOptions = {
     title: getString(action.confirmTitle),
     intro: getString(action.confirmIntro),
-    changes: plan?.changes ?? [],
-    kept: plan?.kept ?? [],
-    error: plan ? undefined : describeError(error, "pref-diff-error"),
-  });
-}
-
-interface Plan {
-  changes: ConfirmEntry[];
-  kept: ConfirmEntry[];
-}
-
-/**
- * Sorts the differences of a status compared by an action's direction into
- * those the action changes and those it leaves as they are, with why.
- */
-function planAction(status: SyncStatus): Plan {
-  const plan: Plan = { changes: [], kept: [] };
-  const keep = (line: DiffLine, reason: FluentMessageId) =>
-    plan.kept.push({
+    changes: [],
+    kept: [],
+  };
+  const keep = (line: DiffLine, reason: SkipReason) =>
+    options.kept.push({
       label: line.label,
-      state: getString(reason),
+      state: getString(SKIP_LABELS[reason]),
       color: "",
       details: [line.state, line.details].filter(Boolean).join("\n"),
     });
@@ -330,30 +304,26 @@ function planAction(status: SyncStatus): Plan {
   ]) {
     const line = describeCategory(label, category);
     if (line.same) continue;
-    if (!category.synced) keep(line, "pref-skip-excluded");
-    else if (category.skip) keep(line, SKIP_LABELS[category.skip]);
-    else plan.changes.push(line);
+    if (category.skip) keep(line, category.skip);
+    else options.changes.push(line);
   }
 
   for (const plugin of status.plugins) {
     const line = describePlugin(plugin);
     if (line.same) continue;
-    if (!plugin.synced) {
-      keep(line, plugin.disabled ? "pref-skip-disabled" : "pref-skip-excluded");
+    if (plugin.skip) {
+      keep(line, plugin.skip);
     } else if (plugin.fileSkip) {
       // The plugin's settings may change even though its file does not
-      keep(
-        describePlugin({ ...plugin, preferences: [] }),
-        SKIP_LABELS[plugin.fileSkip],
-      );
+      keep(describePlugin({ ...plugin, preferences: [] }), plugin.fileSkip);
       if (plugin.preferences.length) {
-        plan.changes.push(describePlugin({ ...plugin, file: "same" }));
+        options.changes.push(describePlugin({ ...plugin, file: "same" }));
       }
     } else {
-      plan.changes.push(line);
+      options.changes.push(line);
     }
   }
-  return plan;
+  return options;
 }
 
 function describeError(e: unknown, fallback: FluentMessageId): string {
@@ -433,14 +403,8 @@ interface StatusResult {
   error?: unknown;
 }
 
-/**
- * Shows, for each kind of data, how this device differs from the cloud.
- * Resolves to what it found, whether or not a newer request replaced it.
- */
-async function refreshDiff(
-  doc: Document,
-  refresh = false,
-): Promise<StatusResult> {
+/** Shows, for each kind of data, how this device differs from the cloud. */
+async function refreshDiff(doc: Document, refresh = false): Promise<void> {
   const request = ++diffRequest;
   let result: StatusResult;
   try {
@@ -450,7 +414,12 @@ async function refreshDiff(
     result = { error: e };
   }
   if (request === diffRequest) renderDiff(doc, result);
-  return result;
+}
+
+/** Shows a status found elsewhere, in place of any request in flight. */
+function showDiff(doc: Document, result: StatusResult): void {
+  diffRequest++;
+  renderDiff(doc, result);
 }
 
 function renderDiff(doc: Document, { status, error }: StatusResult): void {
@@ -506,6 +475,7 @@ function describeOtherPlugins(
       state: "differs",
       diff: { localOnly: [], cloudOnly: [], changed: other.keys, unknown: [] },
       synced: other.synced,
+      skip: other.skip,
     },
   ];
 }

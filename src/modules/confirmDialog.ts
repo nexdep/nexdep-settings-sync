@@ -23,14 +23,11 @@ export interface ConfirmOptions {
   changes: ConfirmEntry[];
   /** Entries that differ but that the operation leaves as they are. */
   kept: ConfirmEntry[];
-  /** Shown instead of the entries when they could not be found out. */
-  error?: string;
 }
 
 const CONFIRM_BUTTON = "confirm";
 const CANCEL_BUTTON = "cancel";
 const NOTE_COLOR = "#888";
-const ERROR_COLOR = "#d9534f";
 
 /** Opens the dialog; resolves to whether the user confirmed. */
 export async function confirmChanges(
@@ -65,19 +62,7 @@ export async function confirmChanges(
   return dialogData._lastButtonId === CONFIRM_BUTTON;
 }
 
-function describe({
-  intro,
-  changes,
-  kept,
-  error,
-}: ConfirmOptions): TagElementProps[] {
-  if (error !== undefined) {
-    return [
-      paragraph(getString("pref-confirm-unchecked")),
-      paragraph(error, { color: ERROR_COLOR }),
-    ];
-  }
-
+function describe({ intro, changes, kept }: ConfirmOptions): TagElementProps[] {
   const elements: TagElementProps[] = changes.length
     ? [paragraph(intro), ...changes.map((entry) => describeEntry(entry))]
     : [paragraph(getString("pref-confirm-nothing"))];

@@ -58,28 +58,27 @@ export async function getInstalledPlugins(): Promise<InstalledPlugin[]> {
   return plugins.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** How each plugin's file here compares with the cloud copy, by plugin ID. */
+export type PluginFileStates = Map<string, PluginFileState>;
+
 /**
- * Uploads the files of the synced plugins that differ from the cloud copy,
- * by the comparison the status list shows: a file of the same version is
- * not uploaded again. Files of the other plugins are left as they are in the
- * container.
+ * Uploads the files of the given plugins that the comparison calls
+ * different: a file of the same version is not uploaded again. Files of
+ * plugins the filter leaves out stay as they are in the container.
+ *
+ * @param plugins - the synced plugins installed here
+ * @param states - the comparison the operation was planned with
  */
 export async function uploadPlugins(
   container: Zotero.Item,
   plugins: InstalledPlugin[],
+  states: PluginFileStates,
   filter: PluginFilter,
 ): Promise<void> {
-  const synced = plugins.filter((plugin) => filter.includesPlugin(plugin.id));
-  const states = new Map(
-    (await comparePlugins(container, synced)).map((file) => [
-      file.id,
-      file.state,
-    ]),
-  );
   await mirrorFiles(
     container,
     PLUGIN_EXTENSION,
-    synced.map((plugin) => plugin.path),
+    plugins.map((plugin) => plugin.path),
     {
       needsUpload: (filename) => states.get(getPluginId(filename)) !== "same",
       isOutOfScope: (filename) => !filter.includesPlugin(getPluginId(filename)),
@@ -90,23 +89,17 @@ export async function uploadPlugins(
 /**
  * Installs synced plugins that are missing here or newer than the installed
  * version. A plugin is never downgraded and none is removed. Files the
- * comparison calls the same are not downloaded.
+ * comparison calls the same are not downloaded; one it did not see is.
  *
+ * @param states - the comparison the operation was planned with
  * @throws SyncError if a synced plugin cannot be downloaded
  */
 export async function applyPlugins(
   container: Zotero.Item,
-  plugins: InstalledPlugin[],
+  states: PluginFileStates,
   filter: PluginFilter,
 ): Promise<void> {
-  const states = new Map(
-    (await comparePlugins(container, plugins)).map((file) => [
-      file.id,
-      file.state,
-    ]),
-  );
-  for (const item of getFiles(container, PLUGIN_EXTENSION)) {
-    const name = item.attachmentFilename;
+  for (const [name, item] of getFiles(container, PLUGIN_EXTENSION)) {
     const id = getPluginId(name);
     if (!filter.includesPlugin(id)) continue;
     if (!needsDownload(states.get(id) ?? "unknown")) continue;
@@ -116,21 +109,17 @@ export async function applyPlugins(
   }
 }
 
-/** How a synced plugin's file here compares with the one in the cloud. */
-export interface PluginFileStatus {
-  id: string;
-  state: PluginFileState;
-}
-
 /**
  * Compares plugin files here and in the cloud, whether or not the user syncs
  * them. A cloud file is never downloaded for this: its version is only read
  * if it is already on this device, and its recorded hash stands in otherwise.
+ *
+ * @param container - `undefined` if nothing is in the cloud yet
  */
 export async function comparePlugins(
-  container: Zotero.Item,
+  container: Zotero.Item | undefined,
   plugins: InstalledPlugin[],
-): Promise<PluginFileStatus[]> {
+): Promise<PluginFileStates> {
   const local = new Map<string, PluginFile>();
   for (const plugin of plugins) {
     local.set(plugin.id, {
@@ -140,20 +129,23 @@ export async function comparePlugins(
   }
 
   const cloud = new Map<string, PluginFile>();
-  for (const item of getFiles(container, PLUGIN_EXTENSION)) {
-    const id = getPluginId(item.attachmentFilename);
+  const files = container ? getFiles(container, PLUGIN_EXTENSION) : new Map();
+  for (const [name, item] of files) {
     const path = await getLocalPath(item);
-    cloud.set(id, {
+    cloud.set(getPluginId(name), {
       hash: await getStoredHash(item),
       version: path ? readXpiVersion(path) : null,
     });
   }
 
   const compareVersions = (a: string, b: string) => Services.vc.compare(a, b);
-  return [...new Set([...local.keys(), ...cloud.keys()])].sort().map((id) => ({
-    id,
-    state: comparePluginFile(local.get(id), cloud.get(id), compareVersions),
-  }));
+  const ids = [...new Set([...local.keys(), ...cloud.keys()])].sort();
+  return new Map(
+    ids.map((id) => [
+      id,
+      comparePluginFile(local.get(id), cloud.get(id), compareVersions),
+    ]),
+  );
 }
 
 /** The version a plugin file declares in its manifest, if it can be read. */

@@ -63,7 +63,6 @@ pref-confirm-sync-title = 同步到云端
 pref-confirm-sync-intro = 以下内容将从本设备上传，并替换云端的内容：
 pref-confirm-apply-title = 从云端应用
 pref-confirm-apply-intro = 以下内容将从云端应用，并替换本设备上的内容：
-pref-confirm-unchecked = 无法检查将要更改的内容。仍要继续吗？
 pref-confirm-ok = 确认
 pref-confirm-cancel = 取消
 pref-confirm-nothing = 不会有任何更改。

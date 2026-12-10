@@ -13,6 +13,7 @@ import {
   CONTAINER_TITLE,
   LEGACY_COLLECTION_NAME,
 } from "./constants";
+import { groupByName, pickCurrent } from "./duplicates";
 
 const CONTAINER_ITEM_TYPE = "document";
 
@@ -58,8 +59,8 @@ export async function getContainer(): Promise<Zotero.Item | undefined> {
 
 /**
  * The container, after folding into it any duplicates and any collection
- * left by an earlier version. For a file present in several places the most
- * recently modified copy wins. `undefined` if nothing has been synced yet.
+ * left by an earlier version. For a file present in several places the copy
+ * `pickCurrent` chooses wins. `undefined` if nothing has been synced yet.
  */
 export async function resolveContainer(): Promise<Zotero.Item | undefined> {
   const [existing, ...duplicates] = await findContainers();
@@ -72,7 +73,7 @@ export async function resolveContainer(): Promise<Zotero.Item | undefined> {
   if (!container) return undefined;
 
   for (const duplicate of duplicates) {
-    await adoptFiles(container, getFiles(duplicate));
+    await adoptFiles(container, listFiles(duplicate));
     await duplicate.eraseTx();
   }
   for (const collection of legacyCollections) {
@@ -89,14 +90,14 @@ export async function resolveOrCreateContainer(): Promise<Zotero.Item> {
   return (await resolveContainer()) ?? createContainer();
 }
 
-/** Moves files under the container, keeping the newer of two same-named. */
+/** Moves files under the container, keeping the current of same-named. */
 async function adoptFiles(
   container: Zotero.Item,
   files: Zotero.Item[],
 ): Promise<void> {
   for (const file of files) {
     const existing = findFile(container, file.attachmentFilename);
-    if (existing && existing.dateModified >= file.dateModified) {
+    if (existing && pickCurrent([existing, file]) === existing) {
       await file.eraseTx();
       continue;
     }
@@ -113,26 +114,45 @@ function isStoredFile(item: Zotero.Item): boolean {
 }
 
 /**
- * Stored-file attachments under the container, optionally only those whose
- * filename has the given extension. Items in the trash are left out.
+ * Every stored-file attachment under the container, same-named copies
+ * included, optionally only those whose filename has the given extension.
+ * Items in the trash are left out.
  */
-export function getFiles(
-  container: Zotero.Item,
-  extension = "",
-): Zotero.Item[] {
+function listFiles(container: Zotero.Item, extension = ""): Zotero.Item[] {
   const children: Zotero.Item[] = Zotero.Items.get(container.getAttachments());
   return children.filter(
     (item) => isStoredFile(item) && item.attachmentFilename.endsWith(extension),
   );
 }
 
+function groupFiles(container: Zotero.Item, extension = "") {
+  return groupByName(
+    listFiles(container, extension),
+    (item) => item.attachmentFilename,
+  );
+}
+
+/**
+ * The files under the container by filename, optionally only those with the
+ * given extension. Of same-named copies only the one `pickCurrent` chooses is
+ * listed: it is the one everything reads, compares and replaces.
+ */
+export function getFiles(
+  container: Zotero.Item,
+  extension = "",
+): Map<string, Zotero.Item> {
+  const files = new Map<string, Zotero.Item>();
+  for (const [name, { current }] of groupFiles(container, extension)) {
+    files.set(name, current);
+  }
+  return files;
+}
+
 export function findFile(
   container: Zotero.Item,
   filename: string,
 ): Zotero.Item | undefined {
-  return getFiles(container).find(
-    (item) => item.attachmentFilename === filename,
-  );
+  return getFiles(container).get(filename);
 }
 
 /** The path of the attachment's file if it is on this device. */
@@ -158,16 +178,17 @@ export async function ensureLocalPath(
 }
 
 /**
- * Stores a file under the container with its own filename, replacing any
- * attachment with that name. The new copy is added before the old one is
- * removed, so a failure never leaves the container without the file.
+ * Stores a file under the container with its own filename, replacing every
+ * attachment with that name. The new copy is added before the old ones are
+ * removed, so a failure never leaves the container without the file, and the
+ * new copy, being the most recently modified, is the current one meanwhile.
  */
 export async function putFile(
   container: Zotero.Item,
   path: string,
 ): Promise<void> {
   const filename = PathUtils.filename(path);
-  const replaced = getFiles(container).filter(
+  const replaced = listFiles(container).filter(
     (item) => item.attachmentFilename === filename,
   );
   await Zotero.Attachments.importFromFile({
@@ -180,7 +201,8 @@ export async function putFile(
 /**
  * Makes the container's files with the given extension match a set of local
  * files: uploads those the caller says need it, removes those no longer
- * present, and leaves the others untouched.
+ * present and copies superseded by a same-named one, and leaves the others
+ * untouched.
  *
  * @param needsUpload - tells, by filename, whether a local file must replace
  *   the container's copy; callers decide with the comparison the status list
@@ -200,26 +222,17 @@ export async function mirrorFiles(
     isOutOfScope?: (filename: string) => boolean;
   },
 ): Promise<void> {
-  const stale = new Map<string, Zotero.Item[]>();
-  for (const item of getFiles(container, extension)) {
-    const name = item.attachmentFilename;
+  const local = new Map(paths.map((path) => [PathUtils.filename(path), path]));
+  const stored = groupFiles(container, extension);
+
+  for (const [name, { current, superseded }] of stored) {
     if (isOutOfScope(name)) continue;
-    stale.set(name, [...(stale.get(name) ?? []), item]);
+    for (const item of superseded) await item.eraseTx();
+    if (!local.has(name)) await current.eraseTx();
   }
-
-  for (const path of paths) {
-    const name = PathUtils.filename(path);
-    // Of duplicates, the last is kept: it is the one comparisons look at
-    const extras = stale.get(name) ?? [];
-    const current = extras.pop();
-    stale.delete(name);
-    for (const item of extras) await item.eraseTx();
-    if (current && !needsUpload(name)) continue;
+  for (const [name, path] of local) {
+    if (stored.has(name) && !needsUpload(name)) continue;
     await putFile(container, path);
-  }
-
-  for (const items of stale.values()) {
-    for (const item of items) await item.eraseTx();
   }
 }
 
@@ -252,7 +265,7 @@ export function isUploaded(container: Zotero.Item): boolean {
   const inSync = Zotero.Sync.Storage.Local.SYNC_STATE_IN_SYNC;
   return (
     container.synced &&
-    getFiles(container).every(
+    listFiles(container).every(
       (item) => item.synced && item.attachmentSyncState === inSync,
     )
   );

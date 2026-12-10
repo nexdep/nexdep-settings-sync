@@ -25,7 +25,6 @@ export type FluentMessageId =
   | 'pref-confirm-restart'
   | 'pref-confirm-sync-intro'
   | 'pref-confirm-sync-title'
-  | 'pref-confirm-unchecked'
   | 'pref-description'
   | 'pref-diff-changed'
   | 'pref-diff-cloud-only'

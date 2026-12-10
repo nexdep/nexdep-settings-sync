@@ -179,6 +179,10 @@ export type Direction = "upload" | "apply";
 
 /** Why an operation leaves a difference as it is. */
 export type SkipReason =
+  /** The user set it to No. */
+  | "excluded"
+  /** The plugin is disabled on this device. */
+  | "disabled"
   /** Applying never downgrades a plugin. */
   | "local-newer"
   /** Applying never removes a plugin. */

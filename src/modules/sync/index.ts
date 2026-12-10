@@ -1,11 +1,18 @@
 /**
- * The two operations the plugin offers, and the state the UI shows.
+ * What the pane asks of the sync layer: how this device compares with the
+ * cloud, and the two operations, planned before they run.
  *
- * Both operations throw on failure: a `SyncError` carries a message for the
+ * An operation is planned once: the plan captures the user's choices, the
+ * comparison of every kind of data, and what the operation will change. The
+ * pane shows the plan for confirmation, and running it does what was shown,
+ * without comparing again.
+ *
+ * Everything here throws on failure: a `SyncError` carries a message for the
  * user, anything else is unexpected.
  */
 
 import {
+  CATEGORY_IDS,
   type CategoryId,
   getPluginSelection,
   isCategoryEnabled,
@@ -20,11 +27,7 @@ import {
   isSame,
   skipPluginFile,
 } from "./compare";
-import {
-  SETTINGS_FILENAME,
-  SETTINGS_VERSION,
-  STYLE_EXTENSION,
-} from "./constants";
+import { SETTINGS_FILENAME, SETTINGS_VERSION } from "./constants";
 import { SyncError } from "./errors";
 import {
   type PluginFilter,
@@ -32,6 +35,8 @@ import {
   findOwner,
 } from "./pluginSelection";
 import {
+  type InstalledPlugin,
+  type PluginFileStates,
   applyPlugins,
   comparePlugins,
   getInstalledPlugins,
@@ -61,64 +66,182 @@ import { applySiteSettings, collectSiteSettings } from "./siteSettings";
 import {
   findFile,
   getContainer,
-  getFiles,
   isUploaded,
   resolveContainer,
   resolveOrCreateContainer,
 } from "./store";
-import { applyStyles, compareStyles, uploadStyles } from "./styles";
+import {
+  type StyleComparison,
+  applyStyles,
+  compareStyles,
+  uploadStyles,
+} from "./styles";
 import { isSyncReady, syncLibrary } from "./zoteroSync";
 
 export { SyncError, isSyncReady };
 export type { Direction, SkipReason };
 
-/** Saves this device's settings to the library and uploads them. */
-export async function syncToCloud(): Promise<void> {
-  // Pull first, so this device builds on what others have already synced
-  // instead of creating a second container
-  await syncLibrary();
+/**
+ * - `same`: nothing known to differ
+ * - `differs`: see the difference
+ * - `not-synced`: nothing of this kind is in the cloud yet
+ * - `unknown`: the cloud copy is not on this device or cannot be read
+ */
+export type CategoryState = "same" | "differs" | "not-synced" | "unknown";
 
-  const container = await resolveOrCreateContainer();
-  const plugins = await getInstalledPlugins();
-  const filter = createPluginFilter(getPluginSelection(), plugins);
-  await writeSettings(container, await buildSettings(container, filter));
-  if (isCategoryEnabled("citationStyles")) await uploadStyles(container);
-  await uploadPlugins(container, plugins, filter);
-
-  await syncLibrary();
-  if (!isUploaded(container)) {
-    throw new SyncError("pref-error-upload-incomplete");
-  }
+export interface CategoryStatus {
+  state: CategoryState;
+  diff?: Difference;
+  /** Whether the user syncs this; if not, the state is for information. */
+  synced: boolean;
+  /** In a plan: why the operation leaves the difference as it is. */
+  skip?: SkipReason;
 }
 
-/** Downloads the synced settings and applies them to this device. */
-export async function applyFromCloud(): Promise<void> {
-  await syncLibrary();
+export interface PluginStatus {
+  id: string;
+  /** The plugin's name, or its ID if it is not installed here. */
+  name: string;
+  file: PluginFileState;
+  /** The plugin's settings that differ, by key. */
+  preferences: string[];
+  /** Whether the user syncs this plugin. */
+  synced: boolean;
+  /** In a plan: why the operation leaves the whole plugin as it is. */
+  skip?: SkipReason;
+  /** In a plan: why the operation leaves the plugin's file as it is. */
+  fileSkip?: SkipReason;
+}
 
-  const container = await resolveContainer();
-  if (!container) throw new SyncError("pref-error-no-data");
-  const settings = await readSettings(container);
-  if (!settings) throw new SyncError("pref-error-no-file");
-  const complete = isCompleteSnapshot(settings);
-  const plugins = await getInstalledPlugins();
-  const filter = createPluginFilter(getPluginSelection(), plugins);
+export interface SyncStatus {
+  categories: Record<CategoryId, CategoryStatus>;
+  plugins: PluginStatus[];
+  /**
+   * Settings that differ and belong to no plugin installed here, by key.
+   * They follow the "All plugins" choice.
+   */
+  otherPluginPreferences: {
+    keys: string[];
+    synced: boolean;
+    skip?: SkipReason;
+  };
+}
 
-  // Plugins go first: installing one registers its default preferences,
-  // which the synced configuration then overrides
-  if (isCategoryEnabled("citationStyles")) await applyStyles(container);
-  await applyPlugins(container, plugins, filter);
-  if (isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) {
-    applyZoteroPreferences(settings.zoteroPreferences, complete);
-  }
-  if (settings.pluginPreferences) {
-    applyPluginPreferences(
-      settings.pluginPreferences,
-      complete,
-      filter.includesPreference,
+/** Everything an operation decides with, gathered once. */
+interface Snapshot {
+  /** `undefined` if nothing is in the cloud yet. */
+  container?: Zotero.Item;
+  /**
+   * The synced settings; `null` if there are none or, when uploading, if
+   * they cannot be read and are about to be replaced.
+   */
+  settings: SettingsData | null;
+  /** Whether the container holds a settings file, read or not. */
+  hasSettingsFile: boolean;
+  installed: InstalledPlugin[];
+  filter: PluginFilter;
+  /** The kinds of data the user syncs. */
+  enabled: Record<CategoryId, boolean>;
+  pluginFiles: PluginFileStates;
+  styles: StyleComparison;
+}
+
+/**
+ * How this device differs from what is in the cloud, for each kind of data,
+ * with preferences compared as applying would change them. Changes nothing,
+ * and touches the network only when asked to.
+ *
+ * @param refresh - sync the library first and download the settings file if
+ *   needed, rather than compare with what is already on this device
+ */
+export async function getSyncStatus({
+  refresh = false,
+}: { refresh?: boolean } = {}): Promise<SyncStatus> {
+  return describe(await takeSnapshot(refresh));
+}
+
+/** An operation, planned against the latest state of the cloud. */
+export class SyncPlan {
+  private ran = false;
+
+  private constructor(
+    readonly direction: Direction,
+    /** What the operation changes, and why it leaves the rest. */
+    readonly status: SyncStatus,
+    private readonly snapshot: Snapshot,
+  ) {}
+
+  /**
+   * Syncs the library and plans the operation. Changes nothing else.
+   *
+   * @throws SyncError if applying is planned and nothing is in the cloud
+   */
+  static async create(direction: Direction): Promise<SyncPlan> {
+    const snapshot = await takeSnapshot(true, direction);
+    if (direction === "apply") {
+      if (!snapshot.container) throw new SyncError("pref-error-no-data");
+      if (!snapshot.settings) throw new SyncError("pref-error-no-file");
+    }
+    return new SyncPlan(
+      direction,
+      await describe(snapshot, direction),
+      snapshot,
     );
   }
-  if (isCategoryEnabled("siteSettings") && settings.siteSettings) {
-    await applySiteSettings(settings.siteSettings);
+
+  /** Carries out the plan; a plan runs only once. */
+  async run(): Promise<void> {
+    if (this.ran) throw new Error("This plan has already run");
+    this.ran = true;
+    await (this.direction === "upload" ? this.upload() : this.apply());
+  }
+
+  /** Saves this device's settings to the library and uploads them. */
+  private async upload(): Promise<void> {
+    const { styles, enabled, filter, installed, pluginFiles } = this.snapshot;
+    // The library was synced when planning, so this builds on what other
+    // devices had synced instead of creating a second container
+    const container = await resolveOrCreateContainer();
+    await writeSettings(container, await buildSettings(this.snapshot));
+    if (enabled.citationStyles) await uploadStyles(container, styles);
+    await uploadPlugins(
+      container,
+      installed.filter((plugin) => filter.includesPlugin(plugin.id)),
+      pluginFiles,
+      filter,
+    );
+
+    await syncLibrary();
+    if (!isUploaded(container)) {
+      throw new SyncError("pref-error-upload-incomplete");
+    }
+  }
+
+  /** Applies the synced settings to this device. */
+  private async apply(): Promise<void> {
+    const { settings, enabled, filter, pluginFiles, styles } = this.snapshot;
+    const container = await resolveContainer();
+    if (!container) throw new SyncError("pref-error-no-data");
+    if (!settings) throw new SyncError("pref-error-no-file");
+    const complete = isCompleteSnapshot(settings);
+
+    // Plugins go first: installing one registers its default preferences,
+    // which the synced configuration then overrides
+    if (enabled.citationStyles) await applyStyles(container, styles);
+    await applyPlugins(container, pluginFiles, filter);
+    if (enabled.zoteroPreferences && settings.zoteroPreferences) {
+      applyZoteroPreferences(settings.zoteroPreferences, complete);
+    }
+    if (settings.pluginPreferences) {
+      applyPluginPreferences(
+        settings.pluginPreferences,
+        complete,
+        filter.includesPreference,
+      );
+    }
+    if (enabled.siteSettings && settings.siteSettings) {
+      await applySiteSettings(settings.siteSettings);
+    }
   }
 }
 
@@ -134,76 +257,68 @@ export async function getLastSynced(): Promise<Date | "unknown" | "never"> {
 }
 
 /**
- * - `same`: nothing known to differ
- * - `differs`: see the difference
- * - `not-synced`: nothing of this kind is in the cloud yet
- * - `unknown`: the cloud copy is not on this device or cannot be read
+ * Gathers what comparing and running an operation need. Changes nothing but
+ * the library sync it may start.
+ *
+ * @param refresh - see `getSyncStatus`
+ * @param direction - the operation planned, if any
  */
-export type CategoryState = "same" | "differs" | "not-synced" | "unknown";
-
-export interface CategoryStatus {
-  state: CategoryState;
-  diff?: Difference;
-  /** Whether the user syncs this; if not, the state is for information. */
-  synced: boolean;
-  /** Why the operation asked about leaves the difference as it is. */
-  skip?: SkipReason;
+async function takeSnapshot(
+  refresh: boolean,
+  direction?: Direction,
+): Promise<Snapshot> {
+  if (refresh) await syncLibrary();
+  const container = await getContainer();
+  const installed = await getInstalledPlugins();
+  return {
+    container,
+    settings: container
+      ? await readCloudSettings(container, refresh, direction)
+      : null,
+    hasSettingsFile: !!container && !!findFile(container, SETTINGS_FILENAME),
+    installed,
+    filter: createPluginFilter(getPluginSelection(), installed),
+    enabled: Object.fromEntries(
+      CATEGORY_IDS.map((id) => [id, isCategoryEnabled(id)]),
+    ) as Record<CategoryId, boolean>,
+    pluginFiles: await comparePlugins(container, installed),
+    styles: await compareStyles(container),
+  };
 }
 
-export interface PluginStatus {
-  id: string;
-  /** The plugin's name, or its ID if it is not installed here. */
-  name: string;
-  file: PluginFileState;
-  /** The plugin's settings that differ, by key. */
-  preferences: string[];
-  /** Whether the user syncs this plugin. */
-  synced: boolean;
-  /** Whether the plugin is installed here but disabled. */
-  disabled: boolean;
-  /** Why the operation asked about leaves the plugin file as it is. */
-  fileSkip?: SkipReason;
-}
-
-export interface SyncStatus {
-  categories: Record<CategoryId, CategoryStatus>;
-  plugins: PluginStatus[];
-  /**
-   * Settings that differ and belong to no plugin installed here, by key.
-   * They follow the "All plugins" choice.
-   */
-  otherPluginPreferences: { keys: string[]; synced: boolean };
+async function readCloudSettings(
+  container: Zotero.Item,
+  refresh: boolean,
+  direction?: Direction,
+): Promise<SettingsData | null> {
+  try {
+    return await (refresh
+      ? readSettings(container)
+      : readLocalSettings(container));
+  } catch (e) {
+    // An unreadable file cannot be built on, but uploading replaces it
+    if (direction !== "upload") throw e;
+    ztoolkit.log("Starting from empty settings", e);
+    return null;
+  }
 }
 
 /**
- * How this device differs from what is in the cloud, for each kind of data.
- * Changes nothing, and touches the network only when asked to.
- *
- * @param refresh - sync the library first and download the settings file if
- *   needed, rather than compare with what is already on this device
- * @param direction - compare by what the operation in this direction would
- *   change, and say which differences it leaves as they are. Without it,
- *   preferences are compared as applying would change them.
+ * The status of each kind of data and each plugin. For a planned operation,
+ * preferences are compared by what it would change, and each difference it
+ * leaves as it is says why.
  */
-export async function getSyncStatus({
-  refresh = false,
-  direction,
-}: { refresh?: boolean; direction?: Direction } = {}): Promise<SyncStatus> {
-  if (refresh) await syncLibrary();
-  const container = await getContainer();
-  const settings = container
-    ? await (refresh ? readSettings(container) : readLocalSettings(container))
-    : null;
+async function describe(
+  snapshot: Snapshot,
+  direction?: Direction,
+): Promise<SyncStatus> {
+  const { settings, hasSettingsFile, installed, filter, enabled } = snapshot;
   const complete = !!settings && isCompleteSnapshot(settings);
-  const installed = await getInstalledPlugins();
-  const filter = createPluginFilter(getPluginSelection(), installed);
 
   // A settings file in the cloud that is not on this device cannot be
   // compared; one without data of a kind means that kind was never synced
   const missingState: CategoryState =
-    !settings && container && findFile(container, SETTINGS_FILENAME)
-      ? "unknown"
-      : "not-synced";
+    !settings && hasSettingsFile ? "unknown" : "not-synced";
 
   // Kinds the user does not sync are compared too, for information
   const categories: Record<CategoryId, CategoryStatus> = {
@@ -217,7 +332,7 @@ export async function getSyncStatus({
             ),
           )
         : { state: missingState }),
-      synced: isCategoryEnabled("zoteroPreferences"),
+      synced: enabled.zoteroPreferences,
     },
     siteSettings: {
       ...(settings?.siteSettings
@@ -228,27 +343,27 @@ export async function getSyncStatus({
             ),
           )
         : { state: missingState }),
-      synced: isCategoryEnabled("siteSettings"),
+      synced: enabled.siteSettings,
     },
     citationStyles: {
       // Every sync writes the settings file, so styles have been synced too
-      ...(container && findFile(container, SETTINGS_FILENAME)
-        ? fromDiff(await compareStyles(container))
+      ...(hasSettingsFile
+        ? fromDiff(snapshot.styles.diff)
         : { state: "not-synced" as const }),
-      synced: isCategoryEnabled("citationStyles"),
+      synced: enabled.citationStyles,
     },
   };
-
-  if (direction === "apply") {
+  if (direction) {
     for (const category of Object.values(categories)) {
-      if (category.state === "not-synced") category.skip = "nothing-in-cloud";
+      category.skip = skipCategory(category, direction);
     }
     // Applying an empty set of styles removes none
     const styles = categories.citationStyles;
     if (
+      direction === "apply" &&
+      !styles.skip &&
       styles.state === "differs" &&
-      container &&
-      !getFiles(container, STYLE_EXTENSION).length
+      !snapshot.styles.cloud.length
     ) {
       styles.skip = "no-cloud-styles";
     }
@@ -265,7 +380,7 @@ export async function getSyncStatus({
       )
     : emptyDifference();
   const preferencesByPlugin = new Map<string, string[]>();
-  const otherPluginPreferences: string[] = [];
+  const otherKeys: string[] = [];
   for (const key of [
     ...preferenceDiff.localOnly,
     ...preferenceDiff.cloudOnly,
@@ -273,7 +388,7 @@ export async function getSyncStatus({
   ].sort()) {
     const owner = findOwner(getPreferenceNamespace(key), installed);
     if (!owner) {
-      otherPluginPreferences.push(key);
+      otherKeys.push(key);
       continue;
     }
     const keys = preferencesByPlugin.get(owner.id) ?? [];
@@ -281,29 +396,27 @@ export async function getSyncStatus({
     preferencesByPlugin.set(owner.id, keys);
   }
 
-  const files = container
-    ? await comparePlugins(container, installed)
-    : installed.map((plugin) => ({
-        id: plugin.id,
-        state: "local-only" as const,
-      }));
-  const fileStates = new Map(files.map((file) => [file.id, file.state]));
-  const ids = new Set([...fileStates.keys(), ...preferencesByPlugin.keys()]);
+  const ids = new Set([
+    ...snapshot.pluginFiles.keys(),
+    ...preferencesByPlugin.keys(),
+  ]);
   const byId = new Map(installed.map((plugin) => [plugin.id, plugin]));
   const plugins = [...ids]
     .map((id): PluginStatus => {
-      const file = fileStates.get(id) ?? "same";
+      const file = snapshot.pluginFiles.get(id) ?? "same";
+      const synced = filter.includesPlugin(id);
+      const disabled = byId.get(id)?.enabled === false;
       return {
         id,
         name: byId.get(id)?.name ?? id,
         file,
         preferences: preferencesByPlugin.get(id) ?? [],
-        synced: filter.includesPlugin(id),
-        disabled: byId.get(id)?.enabled === false,
-        fileSkip:
-          direction && file !== "same"
-            ? skipPluginFile(file, direction)
-            : undefined,
+        synced,
+        ...(direction && {
+          skip: disabled ? "disabled" : synced ? undefined : "excluded",
+          fileSkip:
+            file === "same" ? undefined : skipPluginFile(file, direction),
+        }),
       };
     })
     // Plugins that are not synced go last
@@ -312,12 +425,14 @@ export async function getSyncStatus({
         Number(b.synced) - Number(a.synced) || a.name.localeCompare(b.name),
     );
 
+  const otherSynced = otherKeys.some(filter.includesPreference);
   return {
     categories,
     plugins,
     otherPluginPreferences: {
-      keys: otherPluginPreferences,
-      synced: otherPluginPreferences.some(filter.includesPreference),
+      keys: otherKeys,
+      synced: otherSynced,
+      skip: direction && !otherSynced ? "excluded" : undefined,
     },
   };
 }
@@ -331,19 +446,32 @@ function fromDiff(diff: Difference): Omit<CategoryStatus, "synced"> {
   return { state, diff };
 }
 
+/** Why the operation leaves a kind of data as it is, if it does. */
+function skipCategory(
+  { state, synced }: CategoryStatus,
+  direction: Direction,
+): SkipReason | undefined {
+  if (!synced) return "excluded";
+  if (direction === "apply" && state === "not-synced") {
+    return "nothing-in-cloud";
+  }
+  return undefined;
+}
+
 /**
- * The settings to upload: this device's data for the enabled categories and
- * the synced plugins, on top of whatever was synced before for the rest.
+ * The settings to upload: this device's data for the kinds and plugins the
+ * user syncs, on top of whatever was synced before for the rest.
  */
-async function buildSettings(
-  container: Zotero.Item,
-  filter: PluginFilter,
-): Promise<SettingsData> {
-  const settings = await readPreviousSettings(container);
+async function buildSettings({
+  settings: previous,
+  filter,
+  enabled,
+}: Snapshot): Promise<SettingsData> {
+  const settings: SettingsData = previous ? { ...previous } : createSettings();
   const wasComplete = isCompleteSnapshot(settings);
 
   settings.timestamp = new Date().toISOString();
-  if (isCategoryEnabled("zoteroPreferences")) {
+  if (enabled.zoteroPreferences) {
     settings.zoteroPreferences = collectZoteroPreferences();
   }
   const keptPluginPreferences = filterKeys(
@@ -354,29 +482,17 @@ async function buildSettings(
     ...keptPluginPreferences,
     ...collectPluginPreferences(filter.includesPreference),
   };
-  if (isCategoryEnabled("siteSettings")) {
+  if (enabled.siteSettings) {
     settings.siteSettings = await collectSiteSettings();
   }
 
   // The file is only as complete as its oldest part: preferences carried
   // over from an older format must keep being treated as partial
   const carriesOldPreferences =
-    (!isCategoryEnabled("zoteroPreferences") && settings.zoteroPreferences) ||
+    (!enabled.zoteroPreferences && settings.zoteroPreferences) ||
     Object.keys(keptPluginPreferences).length > 0;
   if (wasComplete || !carriesOldPreferences) {
     settings.version = SETTINGS_VERSION;
   }
   return settings;
-}
-
-async function readPreviousSettings(
-  container: Zotero.Item,
-): Promise<SettingsData> {
-  try {
-    return (await readSettings(container)) ?? createSettings();
-  } catch (e) {
-    // An unreadable file cannot be built on; it is about to be replaced
-    ztoolkit.log("Starting from empty settings", e);
-    return createSettings();
-  }
 }
