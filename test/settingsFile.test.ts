@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { SETTINGS_VERSION } from "../src/modules/sync/constants";
 import { SyncError } from "../src/modules/sync/errors";
 import {
   createSettings,
@@ -64,5 +65,32 @@ describe("settingsFile", function () {
     ]) {
       assert.throws(() => parseSettings(text), SyncError, undefined, text);
     }
+  });
+
+  it("refuses a file written by a newer version", function () {
+    const text = JSON.stringify({
+      version: SETTINGS_VERSION + 1,
+      zoteroPreferences: { [ZOTERO_KEY]: true },
+      futureData: { anything: 1 },
+    });
+    try {
+      parseSettings(text);
+      assert.fail("a newer file was read");
+    } catch (e) {
+      assert.instanceOf(e, SyncError);
+      // Not the "invalid format" error, which an upload may overwrite
+      assert.equal((e as SyncError).messageId, "pref-error-newer-version");
+    }
+  });
+
+  it("reads a file of the current version", function () {
+    const data = parseSettings(
+      JSON.stringify({
+        version: SETTINGS_VERSION,
+        zoteroPreferences: { [ZOTERO_KEY]: true },
+      }),
+    );
+    assert.equal(data.version, SETTINGS_VERSION);
+    assert.deepEqual(data.zoteroPreferences, { [ZOTERO_KEY]: true });
   });
 });

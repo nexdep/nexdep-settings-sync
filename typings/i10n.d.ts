@@ -49,6 +49,7 @@ export type FluentMessageId =
   | 'pref-error-apply'
   | 'pref-error-file-unavailable'
   | 'pref-error-format'
+  | 'pref-error-newer-version'
   | 'pref-error-no-data'
   | 'pref-error-no-file'
   | 'pref-error-sync'

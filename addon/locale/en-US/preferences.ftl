@@ -19,6 +19,7 @@ pref-error-no-data = No setting data found. Sync from another device first.
 pref-error-no-file = No setting file found. Sync from another device first.
 pref-error-access = Could not access setting file. Try again.
 pref-error-format = Invalid setting data format.
+pref-error-newer-version = The synced settings were saved by a newer version of Settings Sync. Update the plugin on this device, then try again.
 pref-error-zotero-sync = Zotero sync did not complete. Check your connection and the sync error icon in the toolbar, then try again.
 pref-error-upload-incomplete = Some files were not uploaded. Check that file syncing is enabled for My Library and that you have free Zotero storage, then try again.
 pref-error-file-unavailable = Could not download "{ $name }" from Zotero storage. Try again once file syncing has finished.

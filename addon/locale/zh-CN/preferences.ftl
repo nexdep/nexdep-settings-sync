@@ -19,6 +19,7 @@ pref-error-no-data = 未找到设置数据，请先从其他设备同步。
 pref-error-no-file = 未找到设置文件，请先从其他设备同步。
 pref-error-access = 无法访问设置文件，请重试。
 pref-error-format = 设置数据格式无效。
+pref-error-newer-version = 云端设置由更新版本的 Settings Sync 保存。请先在此设备上更新插件，然后重试。
 pref-error-zotero-sync = Zotero 同步未完成。请检查网络连接和工具栏中的同步错误图标，然后重试。
 pref-error-upload-incomplete = 部分文件未能上传。请确认已为「我的文库」启用文件同步，且 Zotero 存储空间充足，然后重试。
 pref-error-file-unavailable = 无法从 Zotero 存储下载「{ $name }」。请在文件同步完成后重试。

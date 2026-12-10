@@ -50,7 +50,12 @@ export function serializeSettings(data: SettingsData): string {
  * Each preference map is reduced to the keys its category may hold, which
  * also drops anything an older version stored that should not be synced.
  *
- * @throws SyncError if the content is not a valid settings file
+ * A file written by a newer version of the plugin is refused rather than
+ * read: what this version does not understand would be dropped, and an
+ * upload would then write the file back without it.
+ *
+ * @throws SyncError if the content is not a valid settings file, or was
+ *   written by a newer version of the plugin
  */
 export function parseSettings(text: string): SettingsData {
   let raw: unknown;
@@ -60,6 +65,9 @@ export function parseSettings(text: string): SettingsData {
     throw invalidFormat();
   }
   if (!isPlainObject(raw)) throw invalidFormat();
+  if (typeof raw.version === "number" && raw.version > SETTINGS_VERSION) {
+    throw new SyncError("pref-error-newer-version");
+  }
 
   // Version 1 kept every preference in a single map
   const legacy = readSnapshot(raw.preferences);
