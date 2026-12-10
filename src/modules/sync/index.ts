@@ -31,8 +31,11 @@ import { SETTINGS_FILENAME, SETTINGS_VERSION } from "./constants";
 import { SyncError } from "./errors";
 import {
   type PluginFilter,
+  type PluginInfo,
+  type PluginSelection,
   createPluginFilter,
   findOwner,
+  isPluginSelected,
 } from "./pluginSelection";
 import {
   type InstalledPlugin,
@@ -139,6 +142,13 @@ interface Snapshot {
   /** Whether the container holds a settings file, read or not. */
   hasSettingsFile: boolean;
   installed: InstalledPlugin[];
+  /** The user's plugin choices, as planned with. */
+  selection: PluginSelection;
+  /**
+   * The plugins settings are attributed to: those installed here and, when
+   * applying, those it is about to install.
+   */
+  owners: PluginInfo[];
   filter: PluginFilter;
   /** The kinds of data the user syncs. */
   enabled: Record<CategoryId, boolean>;
@@ -219,7 +229,8 @@ export class SyncPlan {
 
   /** Applies the synced settings to this device. */
   private async apply(): Promise<void> {
-    const { settings, enabled, filter, pluginFiles, styles } = this.snapshot;
+    const { settings, enabled, filter, selection, pluginFiles, styles } =
+      this.snapshot;
     const container = await resolveContainer();
     if (!container) throw new SyncError("pref-error-no-data");
     if (!settings) throw new SyncError("pref-error-no-file");
@@ -229,6 +240,12 @@ export class SyncPlan {
     // which the synced configuration then overrides
     if (enabled.citationStyles) await applyStyles(container, styles);
     await applyPlugins(container, pluginFiles, filter);
+    // Plugins just installed are known by what they declare only now: their
+    // settings would otherwise follow "All plugins" instead of their choice
+    const preferenceFilter = createPluginFilter(
+      selection,
+      await getInstalledPlugins(),
+    );
     if (enabled.zoteroPreferences && settings.zoteroPreferences) {
       applyZoteroPreferences(settings.zoteroPreferences, complete);
     }
@@ -236,7 +253,7 @@ export class SyncPlan {
       applyPluginPreferences(
         settings.pluginPreferences,
         complete,
-        filter.includesPreference,
+        preferenceFilter.includesPreference,
       );
     }
     if (enabled.siteSettings && settings.siteSettings) {
@@ -270,6 +287,12 @@ async function takeSnapshot(
   if (refresh) await syncLibrary();
   const container = await getContainer();
   const installed = await getInstalledPlugins();
+  const selection = getPluginSelection();
+  const pluginFiles = await comparePlugins(container, installed);
+  const owners =
+    direction === "apply"
+      ? [...installed, ...pluginsToInstall(pluginFiles, selection)]
+      : installed;
   return {
     container,
     settings: container
@@ -277,13 +300,32 @@ async function takeSnapshot(
       : null,
     hasSettingsFile: !!container && !!findFile(container, SETTINGS_FILENAME),
     installed,
-    filter: createPluginFilter(getPluginSelection(), installed),
+    selection,
+    owners,
+    filter: createPluginFilter(selection, owners),
     enabled: Object.fromEntries(
       CATEGORY_IDS.map((id) => [id, isCategoryEnabled(id)]),
     ) as Record<CategoryId, boolean>,
-    pluginFiles: await comparePlugins(container, installed),
+    pluginFiles,
     styles: await compareStyles(container),
   };
+}
+
+/**
+ * The synced plugins that applying will install, before they are: known by
+ * ID only, so their settings are matched to them by name. Their files are
+ * not downloaded for this.
+ */
+function pluginsToInstall(
+  states: PluginFileStates,
+  selection: PluginSelection,
+): PluginInfo[] {
+  return [...states]
+    .filter(
+      ([id, state]) =>
+        state === "cloud-only" && isPluginSelected(selection, id),
+    )
+    .map(([id]) => ({ id, name: id, enabled: true, namespaces: [] }));
 }
 
 async function readCloudSettings(
@@ -390,7 +432,7 @@ async function describe(
     ...preferenceDiff.cloudOnly,
     ...preferenceDiff.changed,
   ].sort()) {
-    const owner = findOwner(getPreferenceNamespace(key), installed);
+    const owner = findOwner(getPreferenceNamespace(key), snapshot.owners);
     if (!owner) {
       otherKeys.push(key);
       continue;
