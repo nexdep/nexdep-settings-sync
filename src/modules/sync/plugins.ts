@@ -18,6 +18,7 @@ import {
   hashFile,
   mirrorFiles,
 } from "./store";
+import { readEntryText, withZipReader } from "./zip";
 
 /** A plugin installed on this device from an .xpi file. */
 export interface InstalledPlugin extends PluginInfo {
@@ -150,33 +151,15 @@ export async function comparePlugins(
 
 /** The version a plugin file declares in its manifest, if it can be read. */
 function readXpiVersion(path: string): string | null {
-  // @ts-expect-error - contract ID is missing from the type definitions
-  const reader: nsIZipReader = Components.classes[
-    "@mozilla.org/libjar/zip-reader;1"
-  ].createInstance(Components.interfaces.nsIZipReader);
   try {
-    reader.open(Zotero.File.pathToFile(path));
-    const stream = reader.getInputStream("manifest.json");
-    const { NetUtil } = ChromeUtils.importESModule(
-      "resource://gre/modules/NetUtil.sys.mjs",
+    const text = withZipReader(Zotero.File.pathToFile(path), (reader) =>
+      readEntryText(reader, "manifest.json"),
     );
-    const text: string = NetUtil.readInputStreamToString(
-      stream,
-      stream.available(),
-      { charset: "UTF-8" },
-    );
-    stream.close();
     const version = JSON.parse(text)?.version;
     return typeof version === "string" && version ? version : null;
   } catch (e) {
     ztoolkit.log(`Could not read the version of ${path}`, e);
     return null;
-  } finally {
-    try {
-      reader.close();
-    } catch {
-      // Never opened
-    }
   }
 }
 

@@ -10,6 +10,7 @@ import {
   hashFile,
   mirrorFiles,
 } from "./store";
+import { findEntries, withZipReader } from "./zip";
 
 /**
  * Styles Zotero has shipped with. Used when the running application's own
@@ -159,33 +160,17 @@ function getBundledStyles(): Set<string> {
  * read, as when Zotero runs from source.
  */
 function readBundledStyleNames(): string[] {
-  // @ts-expect-error - contract ID is missing from the type definitions
-  const reader: nsIZipReader = Components.classes[
-    "@mozilla.org/libjar/zip-reader;1"
-  ].createInstance(Components.interfaces.nsIZipReader);
   try {
     const archive = Services.dirsvc.get(
       "AChrom",
       Components.interfaces.nsIFile,
     ).parent;
     archive.append("omni.ja");
-    reader.open(archive);
-
-    const names: string[] = [];
-    const entries = reader.findEntries(`styles/*${STYLE_EXTENSION}`);
-    while (entries.hasMore()) {
-      const entry = entries.getNext();
-      names.push(entry.slice(entry.lastIndexOf("/") + 1));
-    }
-    return names;
+    return withZipReader(archive, (reader) =>
+      findEntries(reader, `styles/*${STYLE_EXTENSION}`),
+    ).map((entry) => entry.slice(entry.lastIndexOf("/") + 1));
   } catch (e) {
     ztoolkit.log("Could not list bundled styles", e);
     return [];
-  } finally {
-    try {
-      reader.close();
-    } catch {
-      // Never opened
-    }
   }
 }

@@ -23,7 +23,6 @@ import {
   type PluginFileState,
   type SkipReason,
   compareSiteSettings,
-  emptyDifference,
   isSame,
   skipPluginFile,
 } from "./compare";
@@ -358,7 +357,26 @@ async function describe(
   snapshot: Snapshot,
   direction?: Direction,
 ): Promise<SyncStatus> {
-  const { settings, hasSettingsFile, installed, filter, enabled } = snapshot;
+  const preferences = groupPreferencesByOwner(snapshot, direction);
+  const otherSynced = preferences.other.some(
+    snapshot.filter.includesPreference,
+  );
+  return {
+    categories: await describeCategories(snapshot, direction),
+    plugins: describePlugins(snapshot, preferences.byPlugin, direction),
+    otherPluginPreferences: {
+      keys: preferences.other,
+      synced: otherSynced,
+      skip: direction && !otherSynced ? "excluded" : undefined,
+    },
+  };
+}
+
+/** The status of each kind of data synced as a whole. */
+async function describeCategories(
+  { settings, hasSettingsFile, enabled, styles }: Snapshot,
+  direction?: Direction,
+): Promise<Record<CategoryId, CategoryStatus>> {
   const complete = !!settings && isCompleteSnapshot(settings);
 
   // A settings file in the cloud that is not on this device cannot be
@@ -394,62 +412,86 @@ async function describe(
     citationStyles: {
       // Every sync writes the settings file, so styles have been synced too
       ...(hasSettingsFile
-        ? fromDiff(snapshot.styles.diff)
+        ? fromDiff(styles.diff)
         : { state: "not-synced" as const }),
       synced: enabled.citationStyles,
     },
   };
+
   if (direction) {
     for (const category of Object.values(categories)) {
       category.skip = skipCategory(category, direction);
     }
     // Applying an empty set of styles removes none
-    const styles = categories.citationStyles;
+    const status = categories.citationStyles;
     if (
       direction === "apply" &&
-      !styles.skip &&
-      styles.state === "differs" &&
-      !snapshot.styles.cloud.length
+      !status.skip &&
+      status.state === "differs" &&
+      !styles.cloud.length
     ) {
-      styles.skip = "no-cloud-styles";
+      status.skip = "no-cloud-styles";
     }
   }
+  return categories;
+}
 
-  // Plugin settings, attributed to the plugin they belong to. Those of
-  // plugins the user does not sync are compared too, for information.
-  const preferenceDiff = settings?.pluginPreferences
-    ? comparePluginPreferences(
-        settings.pluginPreferences,
-        complete,
-        () => true,
-        direction,
-      )
-    : emptyDifference();
-  const preferencesByPlugin = new Map<string, string[]>();
-  const otherKeys: string[] = [];
+/**
+ * The plugin settings that differ, attributed to the plugin they belong to.
+ * Those of plugins the user does not sync are compared too, for information.
+ */
+function groupPreferencesByOwner(
+  { settings, owners }: Snapshot,
+  direction?: Direction,
+): {
+  /** Keys by plugin ID. */
+  byPlugin: Map<string, string[]>;
+  /** Keys that belong to no plugin known here. */
+  other: string[];
+} {
+  const byPlugin = new Map<string, string[]>();
+  const other: string[] = [];
+  if (!settings?.pluginPreferences) return { byPlugin, other };
+
+  const diff = comparePluginPreferences(
+    settings.pluginPreferences,
+    isCompleteSnapshot(settings),
+    () => true,
+    direction,
+  );
   for (const key of [
-    ...preferenceDiff.localOnly,
-    ...preferenceDiff.cloudOnly,
-    ...preferenceDiff.changed,
+    ...diff.localOnly,
+    ...diff.cloudOnly,
+    ...diff.changed,
   ].sort()) {
-    const owner = findOwner(getPreferenceNamespace(key), snapshot.owners);
+    const owner = findOwner(getPreferenceNamespace(key), owners);
     if (!owner) {
-      otherKeys.push(key);
+      other.push(key);
       continue;
     }
-    const keys = preferencesByPlugin.get(owner.id) ?? [];
+    const keys = byPlugin.get(owner.id) ?? [];
     keys.push(key);
-    preferencesByPlugin.set(owner.id, keys);
+    byPlugin.set(owner.id, keys);
   }
+  return { byPlugin, other };
+}
 
-  const ids = new Set([
-    ...snapshot.pluginFiles.keys(),
-    ...preferencesByPlugin.keys(),
-  ]);
+/**
+ * The status of each plugin whose file or settings are here or in the
+ * cloud, those the user does not sync last.
+ *
+ * @param preferencesByPlugin - see `groupPreferencesByOwner`
+ */
+function describePlugins(
+  { installed, filter, pluginFiles }: Snapshot,
+  preferencesByPlugin: Map<string, string[]>,
+  direction?: Direction,
+): PluginStatus[] {
+  const ids = new Set([...pluginFiles.keys(), ...preferencesByPlugin.keys()]);
   const byId = new Map(installed.map((plugin) => [plugin.id, plugin]));
-  const plugins = [...ids]
+  return [...ids]
     .map((id): PluginStatus => {
-      const file = snapshot.pluginFiles.get(id) ?? "same";
+      const file = pluginFiles.get(id) ?? "same";
       const synced = filter.includesPlugin(id);
       const disabled = byId.get(id)?.enabled === false;
       return {
@@ -465,22 +507,10 @@ async function describe(
         }),
       };
     })
-    // Plugins that are not synced go last
     .sort(
       (a, b) =>
         Number(b.synced) - Number(a.synced) || a.name.localeCompare(b.name),
     );
-
-  const otherSynced = otherKeys.some(filter.includesPreference);
-  return {
-    categories,
-    plugins,
-    otherPluginPreferences: {
-      keys: otherKeys,
-      synced: otherSynced,
-      skip: direction && !otherSynced ? "excluded" : undefined,
-    },
-  };
 }
 
 function fromDiff(diff: Difference): Omit<CategoryStatus, "synced"> {

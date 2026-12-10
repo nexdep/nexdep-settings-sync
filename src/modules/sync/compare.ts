@@ -84,7 +84,8 @@ function toMap(settings: SiteSetting[]): Map<string, string> {
 }
 
 /**
- * Compares files by name and content hash.
+ * Compares files by name and content hash. Hashes are compared as given:
+ * `store` normalizes them where it reads them.
  *
  * @param cloud - hash of each synced file, `null` where it is not known
  */
@@ -92,18 +93,7 @@ export function compareFiles(
   local: Map<string, string>,
   cloud: Map<string, string | null>,
 ): Difference {
-  return compareMaps(normalizeHashes(local), normalizeHashes(cloud));
-}
-
-function normalizeHashes<T extends string | null>(
-  hashes: Map<string, T>,
-): Map<string, T> {
-  return new Map(
-    [...hashes].map(([name, hash]) => [
-      name,
-      (hash === null ? null : hash.trim().toLowerCase()) as T,
-    ]),
-  );
+  return compareMaps(local, cloud);
 }
 
 function compareMaps(
@@ -140,7 +130,7 @@ export type PluginFileState =
 
 /** One side of a plugin file comparison. */
 export interface PluginFile {
-  /** Content hash; `null` if it is not known. */
+  /** Content hash, as `store` normalizes it; `null` if it is not known. */
   hash: string | null;
   /** Version the file declares; `null` if it could not be read. */
   version: string | null;
@@ -162,16 +152,14 @@ export function comparePluginFile(
   if (!cloud) return local ? "local-only" : "same";
   if (!local) return "cloud-only";
 
-  const localHash = local.hash?.trim().toLowerCase();
-  const cloudHash = cloud.hash?.trim().toLowerCase();
-  if (localHash && localHash === cloudHash) return "same";
+  if (local.hash && local.hash === cloud.hash) return "same";
 
   if (local.version && cloud.version) {
     const order = compareVersions(local.version, cloud.version);
     if (order === 0) return "same";
     return order < 0 ? "cloud-newer" : "local-newer";
   }
-  return localHash && cloudHash ? "differs" : "unknown";
+  return local.hash && cloud.hash ? "differs" : "unknown";
 }
 
 /** Which way an operation copies data. */

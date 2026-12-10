@@ -236,15 +236,24 @@ export async function mirrorFiles(
   }
 }
 
-/** MD5 of a file on this device, in lowercase hex. */
+/**
+ * The one form hashes are compared in: lowercase hex, without surrounding
+ * whitespace. Every hash this module hands out is in it, so comparisons can
+ * use plain equality.
+ */
+export function normalizeHash(hash: string): string {
+  return hash.trim().toLowerCase();
+}
+
+/** MD5 of a file on this device, normalized. */
 export async function hashFile(path: string): Promise<string> {
-  return String(await Zotero.Utilities.Internal.md5Async(path)).toLowerCase();
+  return normalizeHash(String(await Zotero.Utilities.Internal.md5Async(path)));
 }
 
 /**
- * MD5 of an attachment's file, without downloading it: the file's own hash
- * if it is on this device, else the hash recorded at the last sync. `null`
- * if neither is known.
+ * MD5 of an attachment's file, normalized, without downloading it: the
+ * file's own hash if it is on this device, else the hash recorded at the
+ * last sync. `null` if neither is known.
  */
 export async function getStoredHash(item: Zotero.Item): Promise<string | null> {
   let hash: string | false | undefined;
@@ -254,7 +263,7 @@ export async function getStoredHash(item: Zotero.Item): Promise<string | null> {
     // The file is missing or unreadable here
   }
   hash ||= item.attachmentSyncedHash;
-  return hash ? hash.toLowerCase() : null;
+  return hash ? normalizeHash(hash) : null;
 }
 
 /**

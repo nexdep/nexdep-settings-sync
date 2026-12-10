@@ -9,6 +9,7 @@ import {
   needsDownload,
   skipPluginFile,
 } from "../src/modules/sync/compare";
+import { normalizeHash } from "../src/modules/sync/store";
 
 const A = "extensions.zotero.sync.autoSync";
 const B = "extensions.zotero.export.quickCopy.setting";
@@ -86,10 +87,10 @@ describe("compare", function () {
   });
 
   describe("compareFiles", function () {
-    it("matches hashes regardless of case", function () {
+    it("matches hashes that differ only in case once normalized", function () {
       const diff = compareFiles(
-        new Map([["apa-x.csl", "ABCDEF"]]),
-        new Map([["apa-x.csl", "abcdef"]]),
+        new Map([["apa-x.csl", normalizeHash("ABCDEF")]]),
+        new Map([["apa-x.csl", normalizeHash(" abcdef\n")]]),
       );
       assert.isTrue(isSame(diff));
     });
