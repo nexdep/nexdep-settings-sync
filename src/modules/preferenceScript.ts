@@ -124,11 +124,9 @@ let busy = false;
 export function registerPrefsScripts(window: Window): void {
   const doc = window.document;
 
-  bindButton(doc, SYNC_ACTION);
-  bindButton(doc, APPLY_ACTION);
-  doc
-    .getElementById(COMPARE_BUTTON)
-    ?.addEventListener("command", () => void compareWithCloud(doc));
+  bindButton(doc, SYNC_BUTTON, () => runAction(doc, SYNC_ACTION));
+  bindButton(doc, APPLY_BUTTON, () => runAction(doc, APPLY_ACTION));
+  bindButton(doc, COMPARE_BUTTON, () => compareWithCloud(doc));
   void renderChoices(doc);
   void refreshDiff(doc);
   updateButtons(doc);
@@ -142,10 +140,22 @@ export function registerPrefsScripts(window: Window): void {
   });
 }
 
-function bindButton(doc: Document, action: Action): void {
-  doc
-    .getElementById(action.buttonId)
-    ?.addEventListener("command", () => void runAction(doc, action));
+function bindButton(doc: Document, id: string, run: () => Promise<void>): void {
+  doc.getElementById(id)?.addEventListener("command", async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      updateButtons(doc);
+      if (!(await isSyncReady())) {
+        doc.defaultView?.alert(getString("pref-alert-not-ready"));
+        return;
+      }
+      await run();
+    } finally {
+      busy = false;
+      updateButtons(doc);
+    }
+  });
 }
 
 /** Fills the matrix of things to sync: the categories, then the plugins. */
@@ -236,15 +246,9 @@ function updateButtons(doc: Document): void {
 
 async function runAction(doc: Document, action: Action): Promise<void> {
   const window = doc.defaultView;
-  if (!(await isSyncReady())) {
-    window?.alert(getString("pref-alert-not-ready"));
-    return;
-  }
 
   const button = doc.getElementById(action.buttonId);
   const idleLabel = button?.getAttribute("label") ?? "";
-  busy = true;
-  updateButtons(doc);
 
   let succeeded = false;
   try {
@@ -261,8 +265,6 @@ async function runAction(doc: Document, action: Action): Promise<void> {
     showToast(describeError(e, action.failureMessage), "fail");
   } finally {
     button?.setAttribute("label", idleLabel);
-    busy = false;
-    updateButtons(doc);
     void refreshStatus(doc);
     void refreshDiff(doc);
   }
@@ -376,21 +378,13 @@ function describeLastSynced(lastSynced: Date | "unknown" | "never"): string {
  * `refreshDiff`, which only looks at what is already on this device.
  */
 async function compareWithCloud(doc: Document): Promise<void> {
-  if (!(await isSyncReady())) {
-    doc.defaultView?.alert(getString("pref-alert-not-ready"));
-    return;
-  }
   const button = doc.getElementById(COMPARE_BUTTON);
   const idleLabel = button?.getAttribute("label") ?? "";
   button?.setAttribute("label", getString("pref-comparing"));
-  busy = true;
-  updateButtons(doc);
   try {
     await refreshDiff(doc, true);
   } finally {
     button?.setAttribute("label", idleLabel);
-    busy = false;
-    updateButtons(doc);
   }
 }
 
