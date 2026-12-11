@@ -17,6 +17,7 @@ import {
   getPluginSelection,
   isCategoryEnabled,
 } from "./categories";
+import { markCloudSeen } from "./cloudSeen";
 import {
   type Difference,
   type Direction,
@@ -81,6 +82,7 @@ import {
 import { isSyncReady, syncLibrary } from "./zoteroSync";
 
 export { SyncError, isSyncReady };
+export { getLastSeenCloud, markCloudSeen } from "./cloudSeen";
 export type { Direction, SkipReason };
 
 /**
@@ -127,6 +129,8 @@ export interface SyncStatus {
     synced: boolean;
     skip?: SkipReason;
   };
+  /** When the settings in the cloud were synced, if known. */
+  cloudTimestamp?: string;
 }
 
 /** Everything an operation decides with, gathered once. */
@@ -202,16 +206,29 @@ export class SyncPlan {
   async run(): Promise<void> {
     if (this.ran) throw new Error("This plan has already run");
     this.ran = true;
-    await (this.direction === "upload" ? this.upload() : this.apply());
+    let timestamp: string | undefined;
+    if (this.direction === "upload") {
+      timestamp = await this.upload();
+    } else {
+      await this.apply();
+      timestamp = this.snapshot.settings?.timestamp;
+    }
+    // What is in the cloud now is known here: the startup check leaves it
+    markCloudSeen(timestamp);
   }
 
-  /** Saves this device's settings to the library and uploads them. */
-  private async upload(): Promise<void> {
+  /**
+   * Saves this device's settings to the library and uploads them.
+   *
+   * @returns the timestamp of the settings uploaded
+   */
+  private async upload(): Promise<string | undefined> {
     const { styles, enabled, filter, installed, pluginFiles } = this.snapshot;
     // The library was synced when planning, so this builds on what other
     // devices had synced instead of creating a second container
     const container = await resolveOrCreateContainer();
-    await writeSettings(container, await buildSettings(this.snapshot));
+    const settings = await buildSettings(this.snapshot);
+    await writeSettings(container, settings);
     if (enabled.citationStyles) await uploadStyles(container, styles);
     await uploadPlugins(
       container,
@@ -224,6 +241,7 @@ export class SyncPlan {
     if (!isUploaded(container)) {
       throw new SyncError("pref-error-upload-incomplete");
     }
+    return settings.timestamp;
   }
 
   /** Applies the synced settings to this device. */
@@ -259,6 +277,54 @@ export class SyncPlan {
       await applySiteSettings(settings.siteSettings);
     }
   }
+}
+
+/**
+ * How many entries applying would change: the differences an apply plan
+ * does not skip. Entries that could not be compared are not counted.
+ */
+export function countPlannedChanges(status: SyncStatus): number {
+  const categories = Object.values(status.categories).filter(
+    (category) => category.state === "differs" && !category.skip,
+  ).length;
+  const { keys, skip } = status.otherPluginPreferences;
+  const other = keys.length && !skip ? 1 : 0;
+  const plugins = status.plugins.filter(
+    (plugin) =>
+      !plugin.skip &&
+      ((plugin.file !== "same" &&
+        plugin.file !== "unknown" &&
+        !plugin.fileSkip) ||
+        plugin.preferences.length > 0),
+  ).length;
+  return categories + other + plugins;
+}
+
+/**
+ * What applying from the cloud would change here, after syncing the library.
+ * Changes nothing else.
+ *
+ * @returns `null` if nothing has been synced to the cloud yet
+ */
+export async function findCloudUpdate(): Promise<{
+  timestamp?: string;
+  changes: number;
+} | null> {
+  let plan: SyncPlan;
+  try {
+    plan = await SyncPlan.create("apply");
+  } catch (e) {
+    const nothingSynced =
+      e instanceof SyncError &&
+      (e.messageId === "pref-error-no-data" ||
+        e.messageId === "pref-error-no-file");
+    if (nothingSynced) return null;
+    throw e;
+  }
+  return {
+    timestamp: plan.status.cloudTimestamp,
+    changes: countPlannedChanges(plan.status),
+  };
 }
 
 /**
@@ -369,6 +435,7 @@ async function describe(
       synced: otherSynced,
       skip: direction && !otherSynced ? "excluded" : undefined,
     },
+    cloudTimestamp: snapshot.settings?.timestamp,
   };
 }
 

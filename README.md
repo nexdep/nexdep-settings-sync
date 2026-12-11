@@ -92,6 +92,10 @@ Applying is conservative about anything it would remove or replace:
 - Custom citation styles missing from the cloud are removed only when the cloud holds at least one style and all of them could be downloaded
 - A setting you reset on the source device is reset here too, but settings of plugins that exist only on this device are left alone
 
+### Check at Startup
+
+Turn on **"Check the cloud for new settings when Zotero starts"** to be told when another device has synced settings that would change something on this one. After Zotero's own startup sync, the plugin compares this device with the cloud and shows a notification if there is anything to apply. It never applies anything on its own: open the Settings Sync pane to review the changes and apply them. Each upload is reported only once, and uploads made from this device are never reported. Off by default.
+
 ### Selective Sync
 
 Choose Yes or No for each category. Plugins are listed at the bottom: "All plugins" sets every plugin at once and also decides for plugins that are not installed on this device, and each plugin has a row of its own that covers both its `.xpi` file and its settings. Anything set to No is skipped in both directions, data from previous syncs is preserved.

@@ -80,3 +80,9 @@ pref-skip-local-newer = The newer version here is kept
 pref-skip-never-removed = Plugins are never removed
 pref-skip-nothing-in-cloud = Nothing in the cloud to apply
 pref-skip-no-cloud-styles = No styles in the cloud, so none are removed
+pref-check-on-startup =
+    .label = Check the cloud for new settings when Zotero starts
+pref-startup-update = { $count ->
+    [one] Another device synced settings on { $time }: 1 change can be applied here.
+   *[other] Another device synced settings on { $time }: { $count } changes can be applied here.
+} Open Zotero Settings → Settings Sync to review them.

@@ -12,6 +12,8 @@ declare namespace _ZoteroTypes {
       "sync.siteSettings": boolean;
       "sync.plugins": boolean;
       "sync.pluginChoices": string;
+      "checkOnStartup": boolean;
+      "lastSeenCloudTimestamp": string;
     };
   }
 }

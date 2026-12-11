@@ -1,6 +1,7 @@
 /** The plugin's pane in Zotero's settings window. */
 
 import { getString } from "../utils/locale";
+import { showToast } from "../utils/toast";
 import type { FluentMessageId } from "../../typings/i10n";
 import { ChoiceMatrix } from "./choiceMatrix";
 import { type ConfirmOptions, confirmChanges } from "./confirmDialog";
@@ -332,14 +333,6 @@ function describeError(e: unknown, fallback: FluentMessageId): string {
   return e instanceof SyncError
     ? getString(e.messageId, { args: e.args })
     : getString(fallback, { args: { error: String(e) } });
-}
-
-function showToast(message: string, type: "success" | "fail"): void {
-  new ztoolkit.ProgressWindow(getString("pref-toast-title"), {
-    closeOnClick: true,
-  })
-    .createLine({ text: message, type, progress: 100 })
-    .show();
 }
 
 async function refreshStatus(doc: Document): Promise<void> {

@@ -1,6 +1,7 @@
 import { initLocale, getString } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { migrateLegacyPluginCategories } from "./modules/sync/categories";
+import { startStartupCheck } from "./modules/startupCheck";
 import { createZToolkit } from "./utils/ztoolkit";
 
 async function onStartup() {
@@ -24,6 +25,7 @@ async function onStartup() {
   );
 
   addon.data.initialized = true;
+  startStartupCheck();
 }
 
 async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {

@@ -74,3 +74,6 @@ pref-skip-local-newer = 保留本设备上较新的版本
 pref-skip-never-removed = 插件永远不会被移除
 pref-skip-nothing-in-cloud = 云端没有可应用的内容
 pref-skip-no-cloud-styles = 云端没有样式，因此不会移除任何样式
+pref-check-on-startup =
+    .label = Zotero 启动时检查云端是否有新设置
+pref-startup-update = 其他设备已于 { $time } 同步设置：有 { $count } 项更改可应用到此设备。请打开 Zotero 设置 → 设置同步 进行查看。
