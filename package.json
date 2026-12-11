@@ -1,7 +1,7 @@
 {
   "name": "nexdep-settings-sync",
   "type": "module",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "description": "Sync Zotero settings, plugin configurations, installed plugins, citation styles, and site-specific settings across devices",
   "config": {
     "addonName": "Zotero Settings Sync",
