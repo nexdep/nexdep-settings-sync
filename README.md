@@ -94,7 +94,7 @@ Applying is conservative about anything it would remove or replace:
 
 ### Check at Startup
 
-Turn on **"Check the cloud for new settings when Zotero starts"** to be told when another device has synced settings that would change something on this one. After Zotero's own startup sync, the plugin compares this device with the cloud and shows a notification if there is anything to apply. It never applies anything on its own: open the Settings Sync pane to review the changes and apply them. Each upload is reported only once, and uploads made from this device are never reported. Off by default.
+Turn on **"Check the cloud for new settings when Zotero starts"** to be told when another device has synced settings that would change something on this one. After Zotero's own startup sync, the plugin compares this device with the cloud and shows a notification if there is anything to apply. It never applies anything on its own: open the Settings Sync pane to review the changes and apply them. The notification comes back at every start until you apply the changes or sync this device's settings to the cloud. Uploads made from this device are never reported. Off by default.
 
 ### Selective Sync
 

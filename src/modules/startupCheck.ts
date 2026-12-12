@@ -39,24 +39,27 @@ async function runStartupCheck(): Promise<void> {
   if (!(await isSyncReady())) return;
 
   const update = await findCloudUpdate();
-  // An upload already seen is not reported again, even if this device still
-  // differs: the user has had the chance to apply it
+  // An upload made, applied or matched here is not news: what differs since
+  // then was changed on this device
   if (!addon.data.alive || !update?.timestamp) return;
   if (update.timestamp === getLastSeenCloud()) return;
 
-  if (update.changes > 0) {
-    showToast(
-      getString("pref-startup-update", {
-        args: {
-          count: update.changes,
-          time: new Date(update.timestamp).toLocaleString(),
-        },
-      }),
-      "default",
-      TOAST_CLOSE_MS,
-    );
+  if (update.changes === 0) {
+    markCloudSeen(update.timestamp);
+    return;
   }
-  markCloudSeen(update.timestamp);
+  // Not marked as seen: the user is reminded at every start until they apply
+  // the upload or sync this device's settings over it
+  showToast(
+    getString("pref-startup-update", {
+      args: {
+        count: update.changes,
+        time: new Date(update.timestamp).toLocaleString(),
+      },
+    }),
+    "default",
+    TOAST_CLOSE_MS,
+  );
 }
 
 /**
