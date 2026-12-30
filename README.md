@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-10-green?style=flat-square&logo=zotero&logoColor=5EC27A" alt="Zotero 10"></a>
+  <a href="https://www.zotero.org"><img src="https://img.shields.io/badge/Zotero-11-green?style=flat-square&logo=zotero&logoColor=5EC27A" alt="Zotero 11"></a>
   <a href="https://github.com/windingwind/zotero-plugin-template"><img src="https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github" alt="Using Zotero Plugin Template"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square" alt="License: AGPL v3"></a>
   <br>
@@ -104,7 +104,7 @@ Settings are attributed to a plugin through the defaults it declares or, failing
 
 ## Requirements
 
-- Zotero 7 / 8 / 9 / 10
+- Zotero 7 / 8 / 9 / 10 / 11
 - Zotero account with sync enabled and "Sync automatically" turned on
 
 ## Important Notes
