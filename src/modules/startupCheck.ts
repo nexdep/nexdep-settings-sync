@@ -58,8 +58,14 @@ async function runStartupCheck(): Promise<void> {
       },
     }),
     "default",
-    TOAST_CLOSE_MS,
+    { closeTime: TOAST_CLOSE_MS, onClick: openSettingsPane },
   );
+}
+
+/** Opens Zotero's settings at the plugin's pane. */
+function openSettingsPane(): void {
+  if (!addon.data.alive || !addon.data.prefsPaneID) return;
+  Zotero.Utilities.Internal.openPreferences(addon.data.prefsPaneID);
 }
 
 /**

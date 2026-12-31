@@ -76,4 +76,4 @@ pref-skip-nothing-in-cloud = 雲端沒有可套用的內容
 pref-skip-no-cloud-styles = 雲端沒有樣式，因此不會移除任何樣式
 pref-check-on-startup =
     .label = Zotero 啟動時檢查雲端是否有新設定
-pref-startup-update = 其他裝置已於 { $time } 同步設定：有 { $count } 項變更可套用到此裝置。請開啟 Zotero 設定 → 設定同步 進行檢視。
+pref-startup-update = 其他裝置已於 { $time } 同步設定：有 { $count } 項變更可套用到此裝置。點擊此訊息可在「設定同步」中檢視。

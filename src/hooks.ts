@@ -13,7 +13,7 @@ async function onStartup() {
 
   initLocale();
   migrateLegacyPluginCategories();
-  Zotero.PreferencePanes.register({
+  addon.data.prefsPaneID = await Zotero.PreferencePanes.register({
     pluginID: addon.data.config.addonID,
     src: rootURI + "content/preferences.xhtml",
     label: getString("prefs-title"),

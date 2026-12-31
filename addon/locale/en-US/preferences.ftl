@@ -85,4 +85,4 @@ pref-check-on-startup =
 pref-startup-update = { $count ->
     [one] Another device synced settings on { $time }: 1 change can be applied here.
    *[other] Another device synced settings on { $time }: { $count } changes can be applied here.
-} Open Zotero Settings → Settings Sync to review them.
+} Click this message to review them in Settings Sync.

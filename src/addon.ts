@@ -10,6 +10,8 @@ class Addon {
     initialized?: boolean;
     ztoolkit: ZToolkit;
     locale?: { current: any };
+    /** The plugin's pane in Zotero's settings, once registered. */
+    prefsPaneID?: string;
   };
   public hooks: typeof hooks;
   public api: object;
